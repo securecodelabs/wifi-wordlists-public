@@ -1,0 +1,369 @@
+use serde_json::json;
+use std::{fs, io::Write, sync::atomic::Ordering};
+use wifi_wordlists::{
+    engine::Control,
+    preparation::{self, Options},
+    storage::Library,
+    versions,
+};
+
+fn options() -> Options {
+    Options {
+        case: vec!["original".into(), "capitalize".into(), "upper".into()],
+        transliteration: "both".into(),
+        max_word_bytes: None,
+        max_output_bytes: 1024 * 1024,
+    }
+}
+
+#[test]
+fn preparation_preserves_short_words_maps_lithuanian_and_deduplicates_in_order() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("words.txt");
+    fs::write(&source, "ąžuolas\nąžuolas\nū\nž\ne\u{307}\nß\n").unwrap();
+    let result = preparation::prepare(
+        &library,
+        &source,
+        None,
+        &options(),
+        json!({"license":"test"}),
+        &Control::default(),
+    )
+    .unwrap();
+    let text = fs::read_to_string(result.temporary.path().join("words.txt")).unwrap();
+    assert!(text.starts_with("ąžuolas\nazuolas\nĄžuolas\nAzuolas\nĄŽUOLAS\nAZUOLAS\n"));
+    assert!(text.contains("ū\nu\nŪ\nU\n"));
+    assert!(text.contains("ė\ne\nĖ\nE\n"));
+    assert_eq!(text.matches("ąžuolas\n").count(), 1);
+    assert!(text.contains("ß\n") && text.contains("SS\n"));
+    assert!(result.statistics.unmapped_ascii > 0);
+    assert!(result.statistics.duplicates > 0);
+    let again = preparation::prepare(
+        &library,
+        &source,
+        None,
+        &options(),
+        json!({"license":"test"}),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(result.temporary.path().join("words.txt")).unwrap(),
+        fs::read(again.temporary.path().join("words.txt")).unwrap()
+    );
+    assert_eq!(result.provenance, again.provenance);
+}
+
+#[test]
+fn affix_expansion_and_unsupported_rules_are_explicit() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("test.dic");
+    let aff = temp.path().join("test.aff");
+    fs::write(&source, "2\nnamas/AB\nžodis\n").unwrap();
+    fs::write(
+        &aff,
+        "SET UTF-8\nREP 1\nREP a ą # suggestion only\nMAP 1\nMAP aą # suggestion only\nPFX A Y 1\nPFX A 0 ne .\nSFX B Y 1\nSFX B as ai as\n",
+    )
+    .unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        ..options()
+    };
+    let prepared = preparation::prepare(
+        &library,
+        &source,
+        Some(&aff),
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    let text = fs::read_to_string(prepared.temporary.path().join("words.txt")).unwrap();
+    assert_eq!(text, "namai\nnamas\nnenamai\nnenamas\nžodis\n");
+    fs::write(&aff, "SET UTF-8\nCOMPOUNDFLAG X\n").unwrap();
+    assert!(
+        preparation::prepare(
+            &library,
+            &source,
+            Some(&aff),
+            &opts,
+            json!({}),
+            &Control::default()
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("Unsupported affix directive")
+    );
+}
+
+#[test]
+fn registration_is_idempotent_indexed_and_reference_protected() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("many.txt");
+    let mut file = fs::File::create(&source).unwrap();
+    for i in 0..10001 {
+        writeln!(file, "word{i:05}").unwrap();
+    }
+    drop(file);
+    let control = Control::default();
+    let manifest = versions::register(
+        &library,
+        &source,
+        "text",
+        json!({"source":"synthetic"}),
+        200000,
+        &control,
+    )
+    .unwrap();
+    assert_eq!(manifest.lines, 10001);
+    assert_eq!(manifest.histogram[9], 10001);
+    assert_eq!(
+        versions::register(
+            &library,
+            &source,
+            "text",
+            json!({"source":"synthetic"}),
+            200000,
+            &control
+        )
+        .unwrap()
+        .id,
+        manifest.id
+    );
+    assert_eq!(versions::list(&library).unwrap().len(), 1);
+    for offset in [0, 4095, 4096, 4097, 8192, 10000] {
+        assert_eq!(
+            versions::sample(&library, &manifest.id, offset, 1).unwrap()[0]["text"],
+            format!("word{offset:05}")
+        );
+    }
+    versions::reference(&library, &manifest.id, "job-one", true).unwrap();
+    versions::reference(&library, &manifest.id, "job-two", true).unwrap();
+    assert!(versions::delete(&library, &manifest.id).is_err());
+    versions::reference(&library, &manifest.id, "job-one", false).unwrap();
+    assert!(versions::delete(&library, &manifest.id).is_err());
+    versions::reference(&library, &manifest.id, "job-two", false).unwrap();
+    versions::delete(&library, &manifest.id).unwrap();
+    assert!(source.exists());
+}
+
+#[test]
+fn failed_or_cancelled_imports_never_publish_and_content_changes_fail_verification() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("words.txt");
+    fs::write(&source, b"eight888\n").unwrap();
+    let control = Control::default();
+    assert!(versions::register(&library, &source, "text", json!({}), 2, &control).is_err());
+    control.cancel.store(true, Ordering::Relaxed);
+    assert!(versions::register(&library, &source, "text", json!({}), 100, &control).is_err());
+    assert!(versions::list(&library).unwrap().is_empty());
+    control.cancel.store(false, Ordering::Relaxed);
+    let manifest = versions::register(&library, &source, "text", json!({}), 100, &control).unwrap();
+    fs::write(
+        versions::directory(&library, &manifest.id)
+            .unwrap()
+            .join("words.txt"),
+        b"changed8\n",
+    )
+    .unwrap();
+    assert!(versions::verify(&library, &manifest.id, &control).is_err());
+    assert!(versions::directory(&library, "../escape").is_err());
+}
+
+#[test]
+fn hex_counts_and_preparation_limits_use_bytes() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("words.txt");
+    fs::write(&source, b"414243\r\n\n00ff\n").unwrap();
+    let manifest = versions::register(
+        &library,
+        &source,
+        "hex",
+        json!({}),
+        100,
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(manifest.histogram[3], 1);
+    assert_eq!(manifest.histogram[0], 1);
+    assert_eq!(manifest.histogram[2], 1);
+    fs::write(&source, "ū\nu\n").unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        max_word_bytes: Some(1),
+        ..options()
+    };
+    let prepared = preparation::prepare(
+        &library,
+        &source,
+        None,
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(prepared.temporary.path().join("words.txt")).unwrap(),
+        b"u\n"
+    );
+    assert_eq!(prepared.statistics.too_long, 1);
+    let opts = Options {
+        max_output_bytes: 1,
+        ..opts
+    };
+    assert!(
+        preparation::prepare(
+            &library,
+            &source,
+            None,
+            &opts,
+            json!({}),
+            &Control::default()
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn zero_affix_means_empty_and_cross_products_keep_all_distinct_forms() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("test.dic");
+    let aff = temp.path().join("test.aff");
+    fs::write(&source, "1\nnamas/AB\n").unwrap();
+    fs::write(&aff,"SET UTF-8\nPFX A Y 1\nPFX A 0 ne .\nSFX B Y 3\nSFX B s 0 s\nSFX B as ai as\nSFX B as ų as\n").unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        ..options()
+    };
+    let prepared = preparation::prepare(
+        &library,
+        &source,
+        Some(&aff),
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    let text = fs::read_to_string(prepared.temporary.path().join("words.txt")).unwrap();
+    assert_eq!(
+        text,
+        "namai\nnama\nnamas\nnamų\nnenamai\nnenama\nnenamas\nnenamų\n"
+            .lines()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .map(|w| format!("{w}\n"))
+            .collect::<String>()
+    );
+}
+
+#[test]
+fn changed_sparse_index_and_utf16_fail_before_use() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("words.txt");
+    fs::write(&source, b"\xef\xbb\xbfpassword\r\n").unwrap();
+    let manifest = versions::register(
+        &library,
+        &source,
+        "text",
+        json!({}),
+        100,
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(manifest.histogram[8], 1);
+    let dir = versions::directory(&library, &manifest.id).unwrap();
+    fs::write(dir.join("index.bin"), 1u64.to_le_bytes()).unwrap();
+    assert!(versions::sample(&library, &manifest.id, 0, 1).is_err());
+    fs::write(&source, b"\xff\xfep\0a\0\n\0").unwrap();
+    assert!(
+        versions::register(
+            &library,
+            &source,
+            "text",
+            json!({}),
+            100,
+            &Control::default()
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn paired_dictionary_download_retries_after_primary_was_already_imported() {
+    use sha2::{Digest, Sha256};
+    use std::{io::Read, net::TcpListener, thread};
+    use wifi_wordlists::{
+        catalog::{Catalog, DictionarySource, Format},
+        engine::{self, Action},
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("test.dic");
+    let dic = b"1\nword\n";
+    fs::write(&source, dic).unwrap();
+    let aff = b"SET UTF-8\n";
+    let license = b"Synthetic fixture license\n";
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let mut entry = Catalog::parse(include_str!("../catalog.toml"))
+        .unwrap()
+        .wordlists
+        .remove(0);
+    entry.id = "paired-fixture".into();
+    entry.filename = "test.dic".into();
+    entry.format = Format::Plain;
+    entry.url = Some(format!("{base}/primary-must-not-be-downloaded"));
+    entry.sha256 = Some(format!("{:x}", Sha256::digest(dic)));
+    entry.md5 = None;
+    entry.dictionary = Some(DictionarySource {
+        revision: "0".repeat(40),
+        aff_url: format!("{base}/aff"),
+        aff_sha256: format!("{:x}", Sha256::digest(aff)),
+        license_url: format!("{base}/license"),
+        license_sha256: format!("{:x}", Sha256::digest(license)),
+    });
+    let control = Control::default();
+    engine::run(&library, &entry, &Action::Import(source), &control).unwrap();
+    assert!(wifi_wordlists::dictionary::inputs(&library, &entry, &control).is_err());
+    let server = thread::spawn(move || {
+        for expected in ["/aff", "/license"] {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0];
+            while !request.ends_with(b"\r\n\r\n") {
+                stream.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            assert!(String::from_utf8_lossy(&request).starts_with(&format!("GET {expected} ")));
+            let body: &[u8] = if expected == "/aff" { aff } else { license };
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            stream.write_all(body).unwrap();
+        }
+    });
+    engine::run(&library, &entry, &Action::Download, &control).unwrap();
+    server.join().unwrap();
+    let (_, aff_path, provenance) =
+        wifi_wordlists::dictionary::inputs(&library, &entry, &control).unwrap();
+    assert_eq!(provenance["license_text"], "Synthetic fixture license\n");
+    fs::write(aff_path, b"changed").unwrap();
+    assert!(engine::run(&library, &entry, &Action::Verify, &control).is_err());
+    assert!(engine::run(&library, &entry, &Action::Unpack, &control).is_err());
+}

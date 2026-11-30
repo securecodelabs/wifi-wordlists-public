@@ -1,0 +1,38 @@
+[package]
+name = "wifi-wordlists"
+version = "0.7.0"
+edition = "2024"
+rust-version = "1.93"
+description = "Wordlist library, resumable downloads and explicit dictionary preparation"
+license = "Apache-2.0"
+repository = "https://github.com/securecodelabs/wifi-wordlists-public"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+ctrlc = "3.5"
+flate2 = "1"
+fs2 = "0.4"
+httpdate = "1"
+md-5 = "0.10"
+memchr = "2"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "unstable-rendered-line-info"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sevenz-rust2 = "0.24.1"
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+toml = "0.9"
+tokio = { version = "1", features = ["rt", "time"] }
+zspell = { version = "=0.5.5", features = ["zspell-unstable"] }
+unicode-normalization = "0.1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[profile.release]
+strip = true
+
+[patch.crates-io]
+zspell = { path = "third_party/zspell" }

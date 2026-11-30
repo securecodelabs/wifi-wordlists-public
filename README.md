@@ -1,0 +1,95 @@
+# wifi-wordlists
+
+A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
+Download catalog sources with resume, verify and unpack archives, prepare explicit
+Lithuanian spelling variants, and register reusable wordlist versions with counts,
+SHA-256 identities and sparse seek indexes. Use data you have permission to process.
+
+This public repository starts from a reviewed source snapshot with fresh history.
+It contains no downloaded password collections, private captures or operational data.
+Original code is [Apache-2.0](LICENSE); dictionaries and dependencies retain their
+own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Build and test
+
+Install Rust 1.93.0 or newer. Windows needs the MSVC C++ build tools; Linux needs
+a C compiler, pkg-config and OpenSSL development headers. SQLite is compiled from
+the locked bundled dependency; no database service is needed.
+
+```powershell
+cargo +1.93.0 build --release --locked
+cargo +1.93.0 test --locked --all-targets
+cargo +1.93.0 fmt --all -- --check
+cargo +1.93.0 clippy --locked --all-targets -- -D warnings
+```
+
+On Linux, use the same commands and `./target/release/wifi-wordlists` as the executable.
+On Windows, prefer `wslc` for isolated Linux validation; use native tools for Windows.
+See [contributing](CONTRIBUTING.md) for all local checks.
+
+## Lithuanian wordlists
+
+Run from this repository directory. Downloads and preparation are separate explicit
+steps. Neither preparation nor importing a list launches password recovery.
+
+```powershell
+$words = '.\target\release\wifi-wordlists.exe'
+& $words download --id libreoffice-lt
+& $words prepare --id libreoffice-lt --case original,lower,capitalize,upper --transliteration both --json
+```
+
+Preparation returns an immutable ID, managed text-file path, manifest and statistics.
+Use `--preview` to compute exact counts and samples without registering a version.
+Optional `--output lt-variants.txt --manifest lt-variants.json` exports both files.
+Existing exports require explicit `--overwrite`.
+
+The paired LibreOffice `.dic` and `.aff` files and license are pinned and verified.
+Preparation expands supported affixes, normalizes NFC, applies selected casing,
+transliterates only when requested, and deduplicates in stable order. Short words
+remain; the recovery engine decides whether a word combined with a mask is valid.
+Digits are generated during recovery, never stored as millions of suffix variants.
+See [preparation semantics and provenance](docs/preparation.md).
+
+The full pinned Lithuanian expansion with all four case choices and both spellings
+was measured at **173.7 million entries / 2.99 GB**. It is generated locally and
+is not included in this repository. See [validation](docs/validation.md).
+
+## Reusable library
+
+```powershell
+& $words library import --file .\custom.txt --license 'My own test data' --json
+& $words library list --json
+& $words library info --id $wordlistId --json
+& $words library sample --id $wordlistId --offset 4096 --count 10 --json
+& $words library verify --id $wordlistId --json
+& $words library retain --id $wordlistId --reference job-example
+& $words library release --id $wordlistId --reference job-example
+& $words library delete --id $wordlistId --yes
+```
+
+Import copies a file once. Repeating the same import and provenance reuses the same
+version. Recovery jobs can share its managed path without copying it. References
+prevent deletion until explicitly released. The wordlist ID is distinct from a
+catalog ID such as `rockyou-original`.
+
+Large catalog downloads run on whichever computer hosts this executable. They use
+bounded streaming, resumable downloads and extraction limits. Original RockYou is
+about 140 MB extracted; RockYou2024 is about 156 GB. Neither is downloaded by tests.
+Allow space for archives, extracted data, preparation and registration staging.
+
+The recovery API/client integration, HTTP chunked uploads, remote library commands
+and GPU index consumption are planned separately. This executable provides the local
+operations and versioned JSON interface; it does not start an HTTP service.
+
+## Other operations
+
+Run without a command for the terminal menu, or use `list`, `info --id ID`,
+`download --id ID`, `unpack --id ID`, `verify --id ID`, `paths --id ID --ready-files`,
+`count-candidates --id ID`, or `COMMAND --help`. Use `--config FILE` and
+`--storage-dir DIRECTORY` explicitly to choose configuration/storage.
+
+The public CLI uses canonical subcommands and named selectors. Legacy `--download`
+command aliases, positional IDs, `--unpack` aliases and v1 catalog/storage markers
+are rejected. JSON output uses schema version 2. See [CLI contract](docs/cli.md)
+and [library format](docs/library.md). New library/preparation operations are CLI
+operations; the existing terminal menu continues to manage catalog archives.

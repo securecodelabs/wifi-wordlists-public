@@ -1,0 +1,232 @@
+# Paths are relative to THIS configuration file, not the terminal's working directory.
+# Entries are independent; no download starts until you choose Download.
+schema_version = 2
+storage_dir = "library"
+
+[[wordlists]]
+id = "probable-wpa-top204k"
+name = "Probable WPA - top 204,000"
+category = "Recommended"
+description = "Popularity-ordered, 8-40-character candidates. A practical first download."
+source_page = "https://github.com/berzerk0/Probable-Wordlists/tree/master/Real-Passwords/WPA-Length"
+url = "https://raw.githubusercontent.com/berzerk0/Probable-Wordlists/master/Real-Passwords/WPA-Length/Top204Thousand-WPA-probable-v2.txt"
+filename = "Top204Thousand-WPA-probable-v2.txt"
+format = "plain"
+download_bytes = 2121750
+unpacked_bytes = 2121750
+max_download_bytes = 10000000
+max_unpacked_bytes = 10000000
+license = "CC BY-SA 4.0; see publisher"
+
+[[wordlists]]
+id = "rockyou-original"
+name = "RockYou - original"
+category = "Recommended"
+description = "Original general-purpose RockYou list from SecLists. Contains entries outside WPA passphrase length."
+source_page = "https://github.com/danielmiessler/SecLists/tree/master/Passwords/Leaked-Databases"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Leaked-Databases/rockyou.txt.tar.gz"
+filename = "rockyou.txt.tar.gz"
+format = "tar_gz"
+download_bytes = 53291283
+unpacked_bytes = 139921507
+max_download_bytes = 100000000
+max_unpacked_bytes = 300000000
+license = "See SecLists and dataset provenance"
+
+[[wordlists]]
+id = "crackstation-human"
+name = "CrackStation - human passwords"
+category = "Recommended"
+description = "About 64 million human-password entries. Filter lengths separately if needed."
+source_page = "https://crackstation.net/crackstation-wordlist-password-cracking-dictionary.htm"
+url = "https://crackstation.net/files/crackstation-human-only.txt.gz"
+filename = "crackstation-human-only.txt.gz"
+format = "gzip"
+download_bytes = 257973006
+unpacked_bytes = 717225790
+max_download_bytes = 500000000
+max_unpacked_bytes = 1500000000
+sha256 = "201f8815c71a47d39775304aa422a505fc4cca18493cfaf5a76e608a72920267"
+license = "CC BY-SA 3.0"
+
+[[wordlists]]
+id = "weakpass-2-wifi"
+name = "Weakpass 2 WiFi"
+category = "Large"
+description = "Approximately 2.35 billion WiFi-oriented entries. Publisher supplies an MD5 checksum for download-error detection, not strong authenticity."
+source_page = "https://weakpass.com/wordlists/weakpass_2_wifi"
+url = "https://download.weakpass.com/wordlists/1921/weakpass_2_wifi.gz"
+filename = "weakpass_2_wifi.gz"
+format = "gzip"
+download_bytes = 13590210727
+unpacked_bytes = 28361910029
+max_download_bytes = 20000000000
+max_unpacked_bytes = 60000000000
+md5 = "2067ab510b4342b474491caef395166d"
+license = "See publisher and constituent datasets"
+
+[[wordlists]]
+id = "weakpass-4-merged"
+name = "Weakpass 4 merged"
+category = "Large"
+description = "Approximately 3.58 billion general and policy-oriented candidates. Not limited to WPA lengths."
+source_page = "https://weakpass.com/wordlists/weakpass_4.merged.txt"
+url = "https://download.weakpass.com/wordlists/2025/weakpass_4.merged.txt.7z"
+filename = "weakpass_4.merged.txt.7z"
+format = "sevenz"
+download_bytes = 6809545193
+unpacked_bytes = 40505793501
+max_download_bytes = 15000000000
+max_unpacked_bytes = 80000000000
+md5 = "f01788ffdcef9872f50b2a72f2c78ec1"
+license = "See publisher and constituent datasets"
+
+[[wordlists]]
+id = "crackstation-full"
+name = "CrackStation - full dictionary"
+category = "Large"
+description = "About 1.49 billion entries: passwords, dictionaries, books and Wikipedia. Alphabetical, not probability ordered."
+source_page = "https://crackstation.net/crackstation-wordlist-password-cracking-dictionary.htm"
+url = "https://crackstation.net/files/crackstation.txt.gz"
+filename = "crackstation.txt.gz"
+format = "gzip"
+download_bytes = 4500756826
+unpacked_bytes = 16106127360
+max_download_bytes = 10000000000
+max_unpacked_bytes = 40000000000
+sha256 = "a6dc17d27d0a34f57c989741acdd485b8aee45a6e9796daf8c9435370dc61612"
+license = "CC BY-SA 3.0"
+
+[[wordlists]]
+id = "rockyou2024"
+name = "RockYou2024"
+category = "Very large"
+description = "Approximately 9.95 billion entries. Allow space for both the 42.9 GB archive and 156 GB extracted data."
+source_page = "https://weakpass.com/wordlists/rockyou2024.txt"
+url = "https://download.weakpass.com/wordlists/2033/rockyou2024.txt.7z"
+filename = "rockyou2024.txt.7z"
+format = "sevenz"
+download_bytes = 42852585472
+unpacked_bytes = 155978020956
+max_download_bytes = 60000000000
+max_unpacked_bytes = 250000000000
+md5 = "aca89425b69b667e42078424eb7e5c16"
+license = "See publisher and constituent datasets"
+
+[[wordlists]]
+id = "seclists-common-10k"
+name = "Common passwords â€” 10,000"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/10k-most-common.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/10k-most-common.txt"
+filename = "10k-most-common.txt"
+format = "plain"
+download_bytes = 73026
+unpacked_bytes = 73026
+max_download_bytes = 1000000
+max_unpacked_bytes = 1000000
+sha256 = "68782d6a4a19a4768d5f15dd66bd534e7a33055cc755411e33f16d18c50fdcce"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "seclists-ncsc-100k"
+name = "NCSC common passwords â€” 100,000"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt"
+filename = "100k-most-used-passwords-NCSC.txt"
+format = "plain"
+download_bytes = 835538
+unpacked_bytes = 835538
+max_download_bytes = 1671076
+max_unpacked_bytes = 1671076
+sha256 = "c2e5696882c603b76bb67a47ee970897e5a76fc4c3f5547abe3d0ca340c576e0"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "seclists-xato-100k"
+name = "Xato passwords â€” top 100,000"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt"
+filename = "xato-net-10-million-passwords-100000.txt"
+format = "plain"
+download_bytes = 781879
+unpacked_bytes = 781879
+max_download_bytes = 1563758
+max_unpacked_bytes = 1563758
+sha256 = "1472aafa2561df5e3293aee252aee3ca660c12b399a283cf808bb01b39be388b"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "seclists-xato-1m"
+name = "Xato passwords â€” top 1 million"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt"
+filename = "xato-net-10-million-passwords-1000000.txt"
+format = "plain"
+download_bytes = 8557632
+unpacked_bytes = 8557632
+max_download_bytes = 17115264
+max_unpacked_bytes = 17115264
+sha256 = "424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "seclists-pwdb-1m"
+name = "Pwdb passwords â€” top 1 million"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/Pwdb_top-1000000.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/Pwdb_top-1000000.txt"
+filename = "Pwdb_top-1000000.txt"
+format = "plain"
+download_bytes = 8755171
+unpacked_bytes = 8755171
+max_download_bytes = 17510342
+max_unpacked_bytes = 17510342
+sha256 = "e9a88f67aafe65496682dc374559ee714e978bee50314767494c3e37a18c9fc8"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "seclists-darkweb-10k"
+name = "Darkweb 2017 â€” top 10,000"
+category = "Common passwords"
+description = "Single password file from SecLists. Recovery skips entries outside WPA passphrase length; lists can overlap."
+source_page = "https://github.com/danielmiessler/SecLists/blob/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/darkweb2017_top-10000.txt"
+url = "https://raw.githubusercontent.com/danielmiessler/SecLists/43cbd03be467262ca199816e4d2650c42759fa80/Passwords/Common-Credentials/darkweb2017_top-10000.txt"
+filename = "darkweb2017_top-10000.txt"
+format = "plain"
+download_bytes = 82603
+unpacked_bytes = 82603
+max_download_bytes = 1000000
+max_unpacked_bytes = 1000000
+sha256 = "479f095b0dfbae07546245441f64a45b7137352617b4caf25b81ea551e67c9af"
+license = "MIT (SecLists); see source dataset attribution"
+
+[[wordlists]]
+id = "libreoffice-lt"
+name = "LibreOffice Lithuanian dictionary"
+category = "language"
+description = "Pinned Lithuanian Hunspell dictionary and affix rules; prepare explicitly to generate words and variants."
+source_page = "https://github.com/LibreOffice/dictionaries/tree/8c45ec68d6b0346467c7ee23a6901139d129e468/lt_LT"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/8c45ec68d6b0346467c7ee23a6901139d129e468/lt_LT/lt.dic"
+filename = "lt.dic"
+format = "plain"
+download_bytes = 1181184
+unpacked_bytes = 1181184
+max_download_bytes = 2097152
+max_unpacked_bytes = 2097152
+sha256 = "a751750b040623cf408cf1a3b6f6336141b55ac9519e54068dbeaa52eb395ccd"
+license = "BSD-3-Clause; see downloaded COPYING and THIRD_PARTY_NOTICES.md"
+[wordlists.dictionary]
+revision = "8c45ec68d6b0346467c7ee23a6901139d129e468"
+aff_url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/8c45ec68d6b0346467c7ee23a6901139d129e468/lt_LT/lt.aff"
+aff_sha256 = "79c6f8304490d1c8b27ec93e509b2f635d9bb21d45a2d41c15162b18c8ff897c"
+license_url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/8c45ec68d6b0346467c7ee23a6901139d129e468/lt_LT/COPYING"
+license_sha256 = "c5c73b4e3743ed2b959c70e886c4acee20d8654002ccdabac0a51af977ee2a17"

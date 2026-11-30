@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!Cargo.toml
+!Cargo.lock
+!catalog.toml
+!src/
+!src/**
+!tests/
+!tests/**

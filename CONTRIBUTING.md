@@ -1,0 +1,30 @@
+# Contributing
+
+Use synthetic fixtures and run relevant local checks before opening a pull request:
+
+```text
+cargo +1.93.0 fmt --all -- --check
+cargo +1.93.0 clippy --locked --all-targets -- -D warnings
+cargo +1.93.0 test --locked --all-targets
+python -m unittest discover -s tests -p test_release_packaging.py -v
+python scripts/ci_security.py
+```
+
+Install the pinned Python dependencies in `.github/requirements-ci.txt` for the
+security checks. Audit locked Rust dependencies with cargo-audit. Windows builds
+run natively. Local Linux builds/tests use `wslc` where available; explain a concrete
+limitation before falling back to an existing WSL distribution. Public CI uses only
+GitHub-hosted runners. Tests must not require downloading large wordlists.
+
+Changes to preparation order, interpretation, normalization or indexing require
+versioned metadata and independent expected-output tests. Do not silently change a
+registered wordlist version. Exercise cancellation, integrity failures and disk limits.
+Use PRs for changes to protected `main` and retain required CI checks.
+
+Contributions are under Apache-2.0. Preserve third-party attribution and contribute
+only material you have the right to publish. Never import private Git history,
+downloaded collections, real captures, credentials, operational logs or unrelated
+private working-tree edits. Review every outgoing commit before publication.
+
+Source publication does not create a release. Tags and release workflows require
+an explicit release request and passing builds, tests, security/license checks.
