@@ -163,3 +163,152 @@ fn explicit_preparation_options_and_export_replacement_are_enforced() {
         2
     );
 }
+
+#[test]
+fn exports_cannot_modify_referenced_managed_content_or_metadata() {
+    let temp = tempfile::tempdir().unwrap();
+    let storage = temp.path().join("library");
+    let source = temp.path().join("source.txt");
+    fs::write(&source, "password8\n").unwrap();
+    let imported = success(run(
+        &storage,
+        &[
+            "library",
+            "import",
+            "--file",
+            source.to_str().unwrap(),
+            "--license",
+            "Synthetic",
+            "--json",
+        ],
+    ));
+    let id = imported["manifest"]["id"].as_str().unwrap();
+    success(run(
+        &storage,
+        &[
+            "library",
+            "retain",
+            "--id",
+            id,
+            "--reference",
+            "active-job",
+            "--json",
+        ],
+    ));
+    let managed = storage.join("versions").join(id);
+    fs::write(&source, "replacement8\n").unwrap();
+    for (output, manifest) in [
+        (managed.join("words.txt"), temp.path().join("export.json")),
+        (
+            temp.path().join("export.txt"),
+            managed.join("manifest.json"),
+        ),
+        (
+            storage.join("new-output.txt"),
+            temp.path().join("export.json"),
+        ),
+    ] {
+        let result = run(
+            &storage,
+            &[
+                "prepare",
+                "--file",
+                source.to_str().unwrap(),
+                "--license",
+                "Synthetic",
+                "--case",
+                "original",
+                "--transliteration",
+                "original",
+                "--output",
+                output.to_str().unwrap(),
+                "--manifest",
+                manifest.to_str().unwrap(),
+                "--overwrite",
+                "--json",
+            ],
+        );
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stdout).contains("outside managed library"));
+    }
+    success(run(&storage, &["library", "verify", "--id", id, "--json"]));
+    assert_eq!(fs::read(managed.join("words.txt")).unwrap(), b"password8\n");
+}
+
+#[test]
+fn export_paths_cannot_alias_through_parent_traversal() {
+    let temp = tempfile::tempdir().unwrap();
+    let storage = temp.path().join("library");
+    let source = temp.path().join("source.txt");
+    let output = temp.path().join("output.txt");
+    fs::create_dir(temp.path().join("sub")).unwrap();
+    let alias = temp.path().join("sub").join("..").join("output.txt");
+    fs::write(&source, "password8\n").unwrap();
+    fs::write(&output, "keep this").unwrap();
+    let result = run(
+        &storage,
+        &[
+            "prepare",
+            "--file",
+            source.to_str().unwrap(),
+            "--license",
+            "Synthetic",
+            "--case",
+            "original",
+            "--transliteration",
+            "original",
+            "--output",
+            output.to_str().unwrap(),
+            "--manifest",
+            alias.to_str().unwrap(),
+            "--overwrite",
+            "--json",
+        ],
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("paths must differ"));
+    assert_eq!(fs::read_to_string(output).unwrap(), "keep this");
+}
+
+#[cfg(windows)]
+#[test]
+fn export_paths_cannot_alias_through_filename_case_even_before_creation() {
+    let temp = tempfile::tempdir().unwrap();
+    let storage = temp.path().join("library");
+    let source = temp.path().join("source.txt");
+    fs::write(&source, "password8\n").unwrap();
+    let output = temp.path().join("output.txt");
+    let alias = temp.path().join("OUTPUT.TXT");
+    for exists in [false, true] {
+        if exists {
+            fs::write(&output, "keep this").unwrap();
+        }
+        let result = run(
+            &storage,
+            &[
+                "prepare",
+                "--file",
+                source.to_str().unwrap(),
+                "--license",
+                "Synthetic",
+                "--case",
+                "original",
+                "--transliteration",
+                "original",
+                "--output",
+                output.to_str().unwrap(),
+                "--manifest",
+                alias.to_str().unwrap(),
+                "--overwrite",
+                "--json",
+            ],
+        );
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stdout).contains("paths must differ"));
+        if exists {
+            assert_eq!(fs::read_to_string(&output).unwrap(), "keep this");
+        } else {
+            assert!(!output.exists());
+        }
+    }
+}

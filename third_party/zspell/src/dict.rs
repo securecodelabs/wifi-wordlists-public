@@ -78,6 +78,15 @@ pub struct Dictionary {
 
 // Check API
 impl Dictionary {
+    /// Local streaming adapter: obtain one ordinary affix rule without expanding
+    /// a dictionary. The caller validates the restricted ASCII flag syntax.
+    pub fn affix_rule(&self, flag: u8) -> Option<&AfxRule> {
+        match self.affix_flags.get(&Flag::new_ascii(flag)) {
+            Some(FlagValue::Rule(rule)) => Some(rule),
+            _ => None,
+        }
+    }
+
     /// Create a new empty dictionary with default config
     #[inline]
     fn new(cfg: ParsedCfg) -> Result<Self, Error> {

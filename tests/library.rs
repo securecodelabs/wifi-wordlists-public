@@ -367,3 +367,243 @@ fn paired_dictionary_download_retries_after_primary_was_already_imported() {
     assert!(engine::run(&library, &entry, &Action::Verify, &control).is_err());
     assert!(engine::run(&library, &entry, &Action::Unpack, &control).is_err());
 }
+
+#[test]
+fn references_reject_case_aliases_without_releasing_the_canonical_reference() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("source.txt");
+    fs::write(&source, "password8\n").unwrap();
+    let manifest = versions::register(
+        &library,
+        &source,
+        "text",
+        json!({}),
+        100,
+        &Control::default(),
+    )
+    .unwrap();
+    versions::reference(&library, &manifest.id, "job-a", true).unwrap();
+    for alias in ["Job-A", "JOB-A", "jób-a", "job.a"] {
+        assert!(versions::reference(&library, &manifest.id, alias, true).is_err());
+        assert!(versions::reference(&library, &manifest.id, alias, false).is_err());
+    }
+    assert_eq!(
+        versions::references(&library, &manifest.id).unwrap(),
+        ["job-a"]
+    );
+    assert!(versions::delete(&library, &manifest.id).is_err());
+    versions::reference(&library, &manifest.id, "job-b", true).unwrap();
+    versions::reference(&library, &manifest.id, "job-a", false).unwrap();
+    assert_eq!(
+        versions::references(&library, &manifest.id).unwrap(),
+        ["job-b"]
+    );
+    assert!(versions::delete(&library, &manifest.id).is_err());
+}
+
+#[test]
+fn affix_stripping_requires_a_matching_nonempty_remainder() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("source.dic");
+    let affix = temp.path().join("source.aff");
+    fs::write(&source, "4\nword/AB\na/AB\nax/AB\nxa/AB\n").unwrap();
+    fs::write(
+        &affix,
+        "SET UTF-8\nPFX A Y 1\nPFX A a p .\nSFX B Y 1\nSFX B a s .\n",
+    )
+    .unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        ..options()
+    };
+    let result = preparation::prepare(
+        &library,
+        &source,
+        Some(&affix),
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(result.temporary.path().join("words.txt")).unwrap(),
+        "word\na\nax\npx\nxa\nxs\n"
+    );
+}
+
+#[test]
+fn duplicate_stems_preserve_source_entry_order_and_stable_first_occurrence() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("source.dic");
+    let affix = temp.path().join("source.aff");
+    fs::write(&source, "3\nstem/A\nother\nstem/B\n").unwrap();
+    fs::write(
+        &affix,
+        "SET UTF-8\nPFX A N 1\nPFX A 0 z .\nPFX B N 1\nPFX B 0 a .\n",
+    )
+    .unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        ..options()
+    };
+    let result = preparation::prepare(
+        &library,
+        &source,
+        Some(&affix),
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(result.temporary.path().join("words.txt")).unwrap(),
+        "stem\nzstem\nother\nastem\n"
+    );
+    assert_eq!(result.statistics.duplicates, 1);
+    assert_eq!(result.provenance["preparation_version"], 3);
+    assert_eq!(
+        result.provenance["enumeration"],
+        "source-entry-then-lexical-form-v2"
+    );
+}
+
+#[test]
+fn preparation_rejects_embedded_carriage_returns_even_when_length_filter_would_skip_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("source.txt");
+    for text in [b"word\r\r\n".as_slice(), b"wo\rrd\n", b"word\0\n"] {
+        fs::write(&source, text).unwrap();
+        let opts = Options {
+            max_word_bytes: Some(1),
+            ..options()
+        };
+        assert!(
+            preparation::prepare(
+                &library,
+                &source,
+                None,
+                &opts,
+                json!({}),
+                &Control::default()
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("line separator or NUL")
+        );
+    }
+    fs::write(&source, "word\r\nnext\nlast").unwrap();
+    let opts = Options {
+        case: vec!["original".into()],
+        transliteration: "original".into(),
+        ..options()
+    };
+    let prepared = preparation::prepare(
+        &library,
+        &source,
+        None,
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(prepared.temporary.path().join("words.txt")).unwrap(),
+        "word\nnext\nlast\n"
+    );
+}
+
+fn large_cross_product_fixture(root: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+    let source = root.join("source.dic");
+    let affix = root.join("source.aff");
+    fs::write(&source, "1\nstem/AB\n").unwrap();
+    let mut rules = String::from("SET UTF-8\nPFX A Y 1024\n");
+    for i in 0..1024 {
+        rules.push_str(&format!("PFX A 0 p{i:04} .\n"));
+    }
+    rules.push_str("SFX B Y 1024\n");
+    for i in 0..1024 {
+        rules.push_str(&format!("SFX B 0 s{i:04} .\n"));
+    }
+    fs::write(&affix, rules).unwrap();
+    (source, affix)
+}
+
+#[test]
+fn cross_product_staging_is_bounded_even_before_a_small_output_limit_is_checked() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let (source, affix) = large_cross_product_fixture(temp.path());
+    let opts = Options {
+        max_output_bytes: 1,
+        ..options()
+    };
+    let error = preparation::prepare(
+        &library,
+        &source,
+        Some(&affix),
+        &opts,
+        json!({}),
+        &Control::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("expansion exceeds staging limits"),
+        "{error:#}"
+    );
+    assert_eq!(fs::read_dir(&library.root).unwrap().count(), 1); // only the library lock
+}
+
+#[test]
+fn cancellation_interrupts_raw_affix_expansion_and_cleans_both_databases() {
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let (source, affix) = large_cross_product_fixture(temp.path());
+    let control = Control::default();
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            preparation::prepare(
+                &library,
+                &source,
+                Some(&affix),
+                &options(),
+                json!({}),
+                &control,
+            )
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut expanding = false;
+        while !worker.is_finished() && Instant::now() < deadline {
+            expanding = fs::read_dir(&library.root).unwrap().any(|entry| {
+                // Windows directory metadata may lag an open writer. Query a
+                // file handle so this observes SQLite's active staging writes.
+                fs::File::open(entry.unwrap().path())
+                    .and_then(|file| file.metadata())
+                    .is_ok_and(|meta| meta.is_file() && meta.len() >= 65536)
+            });
+            if expanding {
+                break;
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        control.cancel.store(true, Ordering::Relaxed);
+        let error = worker.join().unwrap().unwrap_err();
+        assert!(
+            expanding,
+            "Did not observe raw expansion staging: {error:#}"
+        );
+        assert!(error.to_string().contains("Cancelled"), "{error:#}");
+    });
+    assert_eq!(fs::read_dir(&library.root).unwrap().count(), 1);
+}

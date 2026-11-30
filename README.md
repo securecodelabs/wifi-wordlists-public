@@ -50,9 +50,11 @@ remain; the recovery engine decides whether a word combined with a mask is valid
 Digits are generated during recovery, never stored as millions of suffix variants.
 See [preparation semantics and provenance](docs/preparation.md).
 
-The full pinned Lithuanian expansion with all four case choices and both spellings
-was measured at **173.7 million entries / 2.99 GB**. It is generated locally and
-is not included in this repository. See [validation](docs/validation.md).
+The initial Lithuanian expansion with all four case choices and both spellings
+measured **173.7 million entries / 2.99 GB**. This is the historical preparation-v2
+baseline; the corrected v3 generator uses new ordering/provenance and needs a new
+full measurement. Generated lists are local and excluded from this repository.
+See [validation](docs/validation.md).
 
 ## Reusable library
 

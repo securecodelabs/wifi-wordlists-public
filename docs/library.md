@@ -40,6 +40,9 @@ SHA-256 verification. Lightweight metadata reads are not full integrity scans.
 Consumers must establish integrity before trusting a retained version and its index.
 
 `library retain --id ID --reference NAME` and `release` manage explicit references.
+Names use lowercase ASCII letters, digits, `-` and `_` only (1–180 bytes).
+Other spellings are rejected, not case-folded, so Windows cannot merge distinct
+references. Existing records must match their requested identity before mutation.
 `delete --id ID --yes` refuses while any remain. The API must acquire/release job
 references transactionally with its own job state and reconcile them after crashes.
 The tool cannot infer which external process is still using a file. `library list`

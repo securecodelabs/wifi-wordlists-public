@@ -80,6 +80,17 @@ impl AfxRule {
         self.can_combine
     }
 
+    /// Local streaming adapter. Callers can check cancellation and resource
+    /// budgets before each pattern, including patterns which do not match.
+    pub fn pattern_count(&self) -> usize {
+        self.patterns.len()
+    }
+
+    /// Apply one pattern without collecting expanded words or their metadata.
+    pub fn apply_pattern_at(&self, index: usize, stem: &str) -> Option<String> {
+        self.patterns.get(index)?.apply_pattern(stem, self.kind)
+    }
+
     /// Apply this rules patterns. Returns an iterator over the index of the
     /// pattern and the resulting string
     pub fn apply_patterns<'a>(
@@ -155,7 +166,11 @@ impl AfxRulePattern {
                 let mut working: String = self.affix.as_ref().into();
 
                 if let Some(sc) = &self.strip {
-                    working.push_str(s.strip_prefix(sc.as_ref()).unwrap_or(s));
+                    let remainder = s.strip_prefix(sc.as_ref())?;
+                    if remainder.is_empty() {
+                        return None;
+                    }
+                    working.push_str(remainder);
                 } else {
                     working.push_str(s);
                 }
@@ -165,7 +180,11 @@ impl AfxRulePattern {
             RuleType::Suffix => {
                 // Same logic as above
                 let mut working = if let Some(sc) = &self.strip {
-                    s.strip_suffix(sc.as_ref()).unwrap_or(s).to_owned()
+                    let remainder = s.strip_suffix(sc.as_ref())?;
+                    if remainder.is_empty() {
+                        return None;
+                    }
+                    remainder.to_owned()
                 } else {
                     s.to_owned()
                 };

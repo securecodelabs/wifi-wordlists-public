@@ -3,7 +3,7 @@ use clap::{Args, Subcommand};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{Read, Write},
+    io::Read,
     path::{Path, PathBuf},
     sync::atomic::Ordering,
     thread,
@@ -121,26 +121,122 @@ fn wordlist_path(library: &Library, id: &str) -> Result<String> {
     })
 }
 
-fn export(source: &Path, destination: &Path, overwrite: bool) -> Result<()> {
-    let dest = std::path::absolute(destination)?;
-    wifi_wordlists::storage::reject_link(&dest)?;
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(dest.parent().context("Invalid export path")?)?;
-    let mut input = fs::File::open(source)?;
-    let mut buffer = [0; 65536];
-    loop {
-        let size = input.read(&mut buffer)?;
-        if size == 0 {
-            break;
-        }
-        temporary.write_all(&buffer[..size])?;
+fn path_key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        PathBuf::from(path.to_string_lossy().to_uppercase())
     }
-    temporary.as_file().sync_all()?;
-    if overwrite {
-        temporary.persist(dest).map_err(|e| e.error)?;
+    #[cfg(not(windows))]
+    {
+        path.to_owned()
+    }
+}
+
+fn export_destination(library: &Library, path: &Path, overwrite: bool) -> Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    let name = absolute.file_name().context("Invalid export filename")?;
+    wifi_wordlists::catalog::safe_component(
+        name.to_str().context("Export filename is not Unicode")?,
+    )?;
+    // Resolve existing parent directories, including .. and symlink/junction aliases.
+    // The destination may not exist yet; its parent must exist before preparation.
+    let parent = absolute
+        .parent()
+        .context("Invalid export path")?
+        .canonicalize()?;
+    let destination = parent.join(name);
+    wifi_wordlists::storage::reject_link(&destination)?;
+    let destination = if destination.try_exists()? {
+        destination.canonicalize()?
     } else {
-        temporary.persist_noclobber(dest).map_err(|e| e.error)?;
+        destination
+    };
+    ensure!(
+        !path_key(&destination).starts_with(path_key(&library.root)),
+        "Exports must be outside managed library storage"
+    );
+    if destination.try_exists()? {
+        ensure!(
+            destination.is_file(),
+            "Export destination is not a regular file"
+        );
+        ensure!(
+            overwrite,
+            "Export already exists; use --overwrite explicitly"
+        );
     }
+    Ok(destination)
+}
+
+fn export_destinations(
+    library: &Library,
+    output: &Path,
+    manifest: &Path,
+    overwrite: bool,
+) -> Result<(PathBuf, PathBuf)> {
+    let output = export_destination(library, output, overwrite)?;
+    let manifest = export_destination(library, manifest, overwrite)?;
+    ensure!(
+        path_key(&output) != path_key(&manifest),
+        "Output and manifest paths must differ"
+    );
+    Ok((output, manifest))
+}
+
+fn stage_export(
+    mut input: impl Read,
+    size: u64,
+    destination: &Path,
+    control: &Control,
+) -> Result<tempfile::NamedTempFile> {
+    control.check()?;
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(destination.parent().context("Invalid export path")?)?;
+    let copied = wifi_wordlists::engine::copy_stream(&mut input, &mut temporary, size, control, 0)?;
+    ensure!(copied == size, "Export source changed while copying");
+    temporary.as_file().sync_all()?;
+    control.check()?;
+    Ok(temporary)
+}
+
+fn publish_export(
+    temporary: tempfile::NamedTempFile,
+    destination: &Path,
+    overwrite: bool,
+) -> Result<()> {
+    if overwrite {
+        temporary.persist(destination).map_err(|e| e.error)?;
+    } else {
+        temporary
+            .persist_noclobber(destination)
+            .map_err(|e| e.error)?;
+    }
+    Ok(())
+}
+
+fn export_pair(
+    library: &Library,
+    source: &Path,
+    output: &Path,
+    manifest: &Path,
+    overwrite: bool,
+    control: &Control,
+) -> Result<()> {
+    let (output, manifest) = export_destinations(library, output, manifest, overwrite)?;
+    let words = fs::File::open(source.join("words.txt"))?;
+    let size = words.metadata()?.len();
+    control.phase("Export wordlist", 0, Some(size));
+    let words = stage_export(words, size, &output, control)?;
+    let metadata = fs::File::open(source.join("manifest.json"))?;
+    let size = metadata.metadata()?.len();
+    control.phase("Export manifest", 0, Some(size));
+    let metadata = stage_export(metadata, size, &manifest, control)?;
+    // Stage both files before the publication boundary. Cancellation during either
+    // copy leaves both prior exports intact. Once publication starts, finish the pair.
+    export_destinations(library, &output, &manifest, overwrite)?;
+    control.check()?;
+    publish_export(words, &output, overwrite)?;
+    publish_export(metadata, &manifest, overwrite)?;
     Ok(())
 }
 
@@ -158,17 +254,7 @@ fn prepare(
     };
     options.validate()?;
     if let (Some(output), Some(manifest)) = (&args.output, &args.manifest) {
-        ensure!(
-            std::path::absolute(output)? != std::path::absolute(manifest)?,
-            "Output and manifest paths must differ"
-        );
-        for path in [output, manifest] {
-            wifi_wordlists::storage::reject_link(path)?;
-            ensure!(
-                args.overwrite || !path.exists(),
-                "Export already exists; use --overwrite explicitly"
-            );
-        }
+        export_destinations(library, output, manifest, args.overwrite)?;
     }
     let (source, affix, provenance) = if let Some(id) = &args.id {
         let entry = catalog
@@ -208,8 +294,14 @@ fn prepare(
     )?;
     if let (Some(output), Some(manifest_path)) = (args.output, args.manifest) {
         let dir = versions::directory(library, &manifest.id)?;
-        export(&dir.join("words.txt"), &output, args.overwrite)?;
-        export(&dir.join("manifest.json"), &manifest_path, args.overwrite)?;
+        export_pair(
+            library,
+            &dir,
+            &output,
+            &manifest_path,
+            args.overwrite,
+            control,
+        )?;
     }
     Ok(
         json!({"preview":false,"statistics":prepared.statistics,"manifest":manifest,"path":wordlist_path(library,&manifest.id)?}),
@@ -333,4 +425,76 @@ pub fn run(
     // Both forms show complete reviewable details; --json is the stable machine contract.
     println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancelled_export_copy_preserves_existing_destination_and_removes_staging() {
+        struct CancelAfterRead<'a> {
+            input: std::io::Cursor<Vec<u8>>,
+            control: &'a Control,
+        }
+        impl Read for CancelAfterRead<'_> {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                let count = self.input.read(buffer)?;
+                self.control.cancel.store(true, Ordering::Relaxed);
+                Ok(count)
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let output = temp.path().join("output.txt");
+        fs::write(&output, "keep this").unwrap();
+        let control = Control::default();
+        let input = CancelAfterRead {
+            input: std::io::Cursor::new(vec![b'x'; 500_000]),
+            control: &control,
+        };
+        assert!(stage_export(input, 500_000, &output, &control).is_err());
+        assert_eq!(fs::read_to_string(output).unwrap(), "keep this");
+        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn both_exports_are_staged_before_replacing_either_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+        let source = temp.path().join("source");
+        fs::create_dir(&source).unwrap();
+        fs::write(source.join("words.txt"), "new words").unwrap();
+        let output = temp.path().join("words.txt");
+        let manifest = temp.path().join("manifest.json");
+        fs::write(&output, "old words").unwrap();
+        fs::write(&manifest, "old manifest").unwrap();
+        assert!(
+            export_pair(
+                &library,
+                &source,
+                &output,
+                &manifest,
+                true,
+                &Control::default()
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read_to_string(output).unwrap(), "old words");
+        assert_eq!(fs::read_to_string(manifest).unwrap(), "old manifest");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exports_cannot_enter_managed_storage_through_a_parent_symlink() {
+        let temp = tempfile::tempdir().unwrap();
+        let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+        let alias = temp.path().join("alias");
+        std::os::unix::fs::symlink(&library.root, &alias).unwrap();
+        assert!(
+            export_destination(&library, &alias.join("words.txt"), true)
+                .unwrap_err()
+                .to_string()
+                .contains("outside managed library")
+        );
+    }
 }
