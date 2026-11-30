@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     fs::{self, File},
     io::{BufReader, BufWriter, Write},
     path::Path,
@@ -218,55 +218,103 @@ fn validate_affix(aff: &str) -> Result<HashSet<char>> {
     Ok(flags)
 }
 
-fn expand_batch(aff: &str, batch: &[String], writer: &mut Writer<'_>) -> Result<()> {
-    let active: HashSet<_> = batch
-        .iter()
-        .filter_map(|line| line.split_once('/'))
-        .flat_map(|(_, flags)| flags.chars())
-        .collect();
-    let selected_affix = aff
-        .lines()
-        .filter(|line| {
-            let tokens: Vec<_> = line.split_whitespace().collect();
-            tokens.first() == Some(&"SET")
-                || tokens
-                    .get(1)
-                    .is_some_and(|flag| flag.chars().next().is_some_and(|c| active.contains(&c)))
+// These are per-entry staging limits, separate from final output limits. Raw
+// forms are sorted on disk; no prefix/suffix cross product is held in memory.
+const MAX_ENTRY_FORMS: u64 = 1_000_000;
+const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_ENTRY_ATTEMPTS: u64 = 5_000_000;
+
+struct Expansion<'a> {
+    database: &'a Connection,
+    control: &'a Control,
+    library: &'a Library,
+    forms: u64,
+    bytes: u64,
+    attempts: u64,
+}
+
+impl Expansion<'_> {
+    fn add(&mut self, word: &str) -> Result<()> {
+        self.control.check()?;
+        let inserted = self
+            .database
+            .prepare_cached("INSERT OR IGNORE INTO forms(word) VALUES(?1)")?
+            .execute([word])?;
+        if inserted != 0 {
+            self.forms += 1;
+            self.bytes += word.len() as u64;
+            ensure!(
+                self.forms <= MAX_ENTRY_FORMS && self.bytes <= MAX_ENTRY_BYTES,
+                "Dictionary entry expansion exceeds staging limits (1,000,000 forms / 64 MiB)"
+            );
+            if self.forms.is_multiple_of(4096) {
+                self.library.check_space(0)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(
+        &mut self,
+        rule: &zspell::AfxRule,
+        index: usize,
+        stem: &str,
+    ) -> Result<Option<String>> {
+        self.control.check()?;
+        self.attempts += 1;
+        ensure!(
+            self.attempts <= MAX_ENTRY_ATTEMPTS,
+            "Dictionary entry exceeds 5,000,000 affix rule evaluations"
+        );
+        Ok(rule.apply_pattern_at(index, stem))
+    }
+}
+
+fn expand_entry(
+    dictionary: &zspell::Dictionary,
+    line: &str,
+    expansion: &mut Expansion<'_>,
+) -> Result<()> {
+    let (stem, flags) = line.split_once('/').unwrap_or((line, ""));
+    expansion.add(stem)?;
+    let mut seen = HashSet::new();
+    let rules = flags
+        .bytes()
+        .filter(|flag| seen.insert(*flag))
+        .map(|flag| {
+            dictionary
+                .affix_rule(flag)
+                .context("Unknown or unsupported dictionary flag")
         })
-        .collect::<Vec<_>>()
-        .join("\n")
-        + "\n";
-    let input = format!("{}\n{}\n", batch.len(), batch.join("\n"));
-    let dictionary = zspell::builder()
-        .config_str(&selected_affix)
-        .dict_str(&input)
-        .build()
-        .context("Cannot expand Hunspell rules")?;
-    let ranks: HashMap<_, _> = batch
-        .iter()
-        .enumerate()
-        .rev()
-        .map(|(i, line)| (line.split('/').next().unwrap(), i))
-        .collect();
-    let mut words: Vec<_> = dictionary
-        .wordlist()
-        .inner()
-        .iter()
-        .map(|(word, meta)| {
-            let rank = meta
-                .iter()
-                .filter_map(|m| ranks.get(m.stem()))
-                .copied()
-                .min()
-                .unwrap_or(usize::MAX);
-            (rank, word.as_ref())
-        })
-        .collect();
-    words.sort_unstable();
-    for (_, word) in words {
-        writer.word(word)?;
+        .collect::<Result<Vec<_>>>()?;
+    for rule in &rules {
+        for index in 0..rule.pattern_count() {
+            if let Some(word) = expansion.apply(rule, index, stem)? {
+                expansion.add(&word)?;
+                if rule.is_pfx() && rule.can_combine() {
+                    for suffix in rules.iter().filter(|r| !r.is_pfx() && r.can_combine()) {
+                        for suffix_index in 0..suffix.pattern_count() {
+                            if let Some(combined) = expansion.apply(suffix, suffix_index, &word)? {
+                                expansion.add(&combined)?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     Ok(())
+}
+
+fn text_line(bytes: &[u8]) -> Result<&str> {
+    let line = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    let line = std::str::from_utf8(line)?;
+    ensure!(
+        !line.contains(['\n', '\r', '\0']),
+        "Prepared word contains a line separator or NUL"
+    );
+    Ok(line)
 }
 
 fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
@@ -283,7 +331,7 @@ fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
         .collect::<Vec<_>>()
         .join("\n")
         + "\n";
-    let _validated = zspell::builder()
+    let dictionary = zspell::builder()
         .config_str(&generation_affix)
         .dict_str("0\n")
         .build()
@@ -295,11 +343,13 @@ fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
         .trim()
         .parse()
         .context("Invalid dictionary entry count")?;
-    let mut batch = Vec::new();
+    let forms_file = tempfile::NamedTempFile::new_in(&writer.library.root)?;
+    let forms = Connection::open(forms_file.path())?;
+    forms.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA temp_store=FILE; PRAGMA cache_size=-8192; CREATE TABLE forms(word TEXT PRIMARY KEY) WITHOUT ROWID; BEGIN IMMEDIATE;")?;
     let mut entries = 0;
     while versions::read_line(&mut reader, &mut buffer)? > 0 {
         writer.control.check()?;
-        let line = std::str::from_utf8(&buffer)?.trim_end_matches(['\n', '\r']);
+        let line = text_line(&buffer)?;
         ensure!(
             !line.is_empty() && !line.chars().any(char::is_whitespace) && !line.contains('\\'),
             "Unsupported dictionary entry syntax"
@@ -310,16 +360,28 @@ fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
                 "Unknown or unsupported dictionary flag"
             );
         }
-        batch.push(line.to_owned());
-        entries += 1;
-        if batch.len() == 8 {
-            expand_batch(&generation_affix, &batch, writer)?;
-            batch.clear();
+        ensure!(!line.starts_with('/'), "Dictionary stem must not be empty");
+        writer.library.check_space(0)?;
+        forms.execute("DELETE FROM forms", [])?;
+        let mut expansion = Expansion {
+            database: &forms,
+            control: writer.control,
+            library: writer.library,
+            forms: 0,
+            bytes: 0,
+            attempts: 0,
+        };
+        expand_entry(&dictionary, line, &mut expansion)?;
+        // BINARY collation matches Rust's lexical UTF-8 ordering. Only one row is
+        // retained at a time; repeated stems keep their separate entry positions.
+        let mut ordered =
+            forms.prepare_cached("SELECT word FROM forms ORDER BY word COLLATE BINARY")?;
+        for row in ordered.query_map([], |row| row.get::<_, String>(0))? {
+            writer.word(&row?)?;
         }
+        entries += 1;
     }
-    if !batch.is_empty() {
-        expand_batch(&generation_affix, &batch, writer)?;
-    }
+    forms.execute_batch("COMMIT;")?;
     ensure!(
         entries == expected,
         "Dictionary count mismatch: declared {expected}, read {entries}"
@@ -367,9 +429,9 @@ pub fn prepare(
         let mut buffer = Vec::new();
         let mut first = true;
         while versions::read_line(&mut reader, &mut buffer)? > 0 {
-            let mut line = std::str::from_utf8(&buffer)?.trim_end_matches(['\n', '\r']);
+            let mut line = text_line(&buffer)?;
             if first {
-                line = line.trim_start_matches('\u{feff}');
+                line = line.strip_prefix('\u{feff}').unwrap_or(line);
                 first = false;
             }
             writer.word(line)?;
@@ -393,7 +455,7 @@ pub fn prepare(
     let stats = writer.stats;
     drop(writer.output);
     drop(writer.database);
-    let provenance = serde_json::json!({"preparation_version":2,"enumeration":"source-entry-then-lexical-form-v1","expander":"zspell-0.5.5+wifi1","source_sha256":source_hash,"affix_sha256":affix_hash,"options":options,"source":provenance});
+    let provenance = serde_json::json!({"preparation_version":3,"enumeration":"source-entry-then-lexical-form-v2","expander":"zspell-0.5.5+wifi2","source_sha256":source_hash,"affix_sha256":affix_hash,"options":options,"source":provenance});
     Ok(Prepared {
         temporary,
         statistics: stats,

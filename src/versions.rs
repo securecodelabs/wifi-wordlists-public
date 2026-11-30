@@ -290,11 +290,27 @@ pub fn references(library: &Library, id: &str) -> Result<Vec<String>> {
 
 pub fn reference(library: &Library, id: &str, name: &str, retain: bool) -> Result<()> {
     crate::catalog::safe_component(name)?;
+    ensure!(
+        name.bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'-' | b'_')),
+        "Reference names must contain only lowercase ASCII letters, digits, - or _"
+    );
     info(library, id)?;
     let dir = directory(library, id)?.join("references");
     reject_link(&dir)?;
     let path = dir.join(name);
     reject_link(&path)?;
+    if path.try_exists()? {
+        ensure!(
+            fs::metadata(&path)?.is_file() && fs::metadata(&path)?.len() <= 4096,
+            "Invalid reference record"
+        );
+        let record: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+        ensure!(
+            record["schema_version"] == 2 && record["reference"] == name,
+            "Reference record identity mismatch"
+        );
+    }
     if retain {
         fs::create_dir_all(dir)?;
         write_json(

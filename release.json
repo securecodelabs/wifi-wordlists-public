@@ -3,6 +3,10 @@
   "files": {
     "share/wifi-wordlists/catalog.toml": "catalog.toml",
     "share/wifi-wordlists/README.md": "README.md",
+    "share/wifi-wordlists/docs/cli.md": "docs/cli.md",
+    "share/wifi-wordlists/docs/library.md": "docs/library.md",
+    "share/wifi-wordlists/docs/preparation.md": "docs/preparation.md",
+    "share/wifi-wordlists/docs/validation.md": "docs/validation.md",
     "share/wifi-wordlists/Cargo.lock": "Cargo.lock",
     "share/wifi-wordlists/LICENSE": "LICENSE",
     "share/wifi-wordlists/NOTICE": "NOTICE",

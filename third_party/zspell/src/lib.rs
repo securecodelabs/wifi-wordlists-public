@@ -144,7 +144,7 @@ pub mod system;
 pub(crate) use affix::ParsedCfg;
 pub use affix::PartOfSpeech;
 #[doc(inline)]
-pub use dict::{DictBuilder, Dictionary, WordEntry, WordList};
+pub use dict::{AfxRule, DictBuilder, Dictionary, WordEntry, WordList};
 #[doc(inline)]
 pub use error::Error;
 pub use morph::{MorphInfo, MorphStr};

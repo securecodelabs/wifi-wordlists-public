@@ -10,7 +10,7 @@ benchmark and integration-test fixture payloads are excluded, including dictiona
 and literary text. The application supplies its own synthetic fixtures and a
 separate Hunspell comparison. Crate archive SHA-256:
 `1fd15eb5f5e7040be5fb1ad8ca0a8b4dd2ee7f6ee6f59d18a9b159bb12cb9b3a`.
-Local variant identifier: `zspell-0.5.5+wifi1` in preparation provenance.
+Local variant identifier: `zspell-0.5.5+wifi2` in preparation provenance.
 
 Local changes:
 
@@ -25,8 +25,16 @@ Local changes:
 4. Remove integration-test/benchmark target declarations and their fixture-based
    build-time test generator; retain the production autocfg checks.
 5. Apply the repository's Rust formatting checks where needed.
+6. Require prefix/suffix strip text to match and leave a nonempty remainder.
+   The wrapper rejects `FULLSTRIP`; its supported subset uses Hunspell's default
+   nonempty-stem behavior. Synthetic mismatched-strip and whole-stem cases were
+   checked against Hunspell 1.7.2.
+7. Expose compiled affix-rule lookup, pattern count and single-pattern application.
+   The application can stream generation with cancellation/resource checks before
+   every attempt, without constructing the upstream in-memory word map or metadata.
 
 The wrapper accepts a deliberately restricted, validated Hunspell subset. It
-excludes suggestion-only tables from generation and selects only a batch's referenced
-affix groups. These wrapper choices are in `src/preparation.rs`, not hidden changes
-to the dependency. Keep the upstream license and this patch provenance in packages.
+excludes suggestion-only tables from generation, compiles rules once and selects an
+entry's referenced groups. It sorts each entry's generated forms on disk, then applies
+the explicit transformations and global deduplication. These wrapper choices are in
+`src/preparation.rs`. Keep the upstream license and this patch provenance in packages.

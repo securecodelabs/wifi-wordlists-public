@@ -1,5 +1,31 @@
 # Wordlists public snapshot validation
 
+## Review fixes: preparation version 3
+
+Validated locally on 2026-12-01 after fixing all eight review findings:
+
+| Check | Evidence |
+| --- | --- |
+| Windows and Linux | 145 Rust tests on each platform; Clippy with warnings denied; optimized builds; Linux used Rust 1.93.0 inside `wslc` |
+| Packaging | Six Python packaging tests passed |
+| Security/lint | actionlint, zizmor, Ruff and Bandit passed; Git history and the uncommitted patch passed redacted secret scans |
+| Export protection | Referenced content/metadata and new files under managed storage are refused; parent traversal, Windows case aliases and Linux parent symlinks are covered |
+| References | Noncanonical names fail before mutation; releasing a case variant cannot release the canonical reference |
+| Live export cancellation | SIGINT after 131,072 bytes of a 50,000,000-byte export returned 130, removed staging and published neither output file |
+| Expansion bounds | A 1,024-by-1,024 prefix/suffix fixture fails at the raw staging limit without publishing; cancellation interrupts raw expansion and cleans both databases |
+| Expansion memory probe | The 250-by-250 fixture with a one-byte final output cap used 12,660 KiB peak RSS, compared with 30,680 KiB in the original implementation; this is one measured fixture, not a process-wide memory guarantee |
+| Dictionary correctness | All 31 representative Lithuanian cases still exactly match Hunspell, covering all 44 flags; synthetic tests cover mismatched/whole-stem stripping, repeated-stem ordering and embedded CR rejection |
+| Existing engine integration | A freshly prepared v3 synthetic `labpass42` list recovered all 37 bundled engine fixtures using the CPU backend and the returned Windows path |
+
+The new generator records `preparation_version: 3`, enumeration
+`source-entry-then-lexical-form-v2` and expander `zspell-0.5.5+wifi2`. The complete
+Lithuanian dictionary has **not** been regenerated with those corrected semantics.
+The full-size figures and checksums below remain historical v2 evidence. No existing
+registered version was rewritten. These local validation runs did not perform a
+release or deployment; publication is tracked separately in GitHub Releases.
+
+## Original publication baseline (`5deaf03`)
+
 Validated locally on 2026-12-01. No GitHub release or production deployment is part
 of this source publication. No large leaked-password list was downloaded for tests.
 
@@ -29,7 +55,7 @@ include synthetic cross products, zero additions, unsupported directives, Unicod
 normalization/transliteration, output limits, imports, index boundaries/corruption,
 references, cancellation, canonical CLI rejection, exports and paired-source retries.
 
-## Complete Lithuanian preparation
+## Historical complete Lithuanian preparation (version 2)
 
 Command options: `prepare --id libreoffice-lt --case original,lower,capitalize,upper
 --transliteration both`, default 256 GiB output cap, no base-word length filter.
