@@ -265,10 +265,12 @@ fn prepare(
         let (source, affix, provenance) = dictionary::inputs(library, entry, control)?;
         (source, Some(affix), provenance)
     } else {
+        let license = args.license.context("Custom input requires --license")?;
+        ensure!(!license.trim().is_empty(), "License must not be empty");
         (
             args.file.context("Missing preparation input")?,
             args.affix,
-            json!({"license":args.license.context("Custom input requires --license")?}),
+            json!({"license":license}),
         )
     };
     let prepared = preparation::prepare(
@@ -352,7 +354,7 @@ fn execute(
             Ok(json!({"manifest":versions::verify(library,&id,control)?,"verified":true}))
         }
         LibraryCommand::Sample { id, offset, count } => Ok(
-            json!({"id":id,"offset":offset,"samples":versions::sample(library,&id,offset,count)?}),
+            json!({"id":id,"offset":offset,"samples":versions::sample(library,&id,offset,count,control)?}),
         ),
         LibraryCommand::Retain { id, reference } => {
             versions::reference(library, &id, &reference, true)?;

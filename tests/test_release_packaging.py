@@ -65,6 +65,11 @@ class PackagingTests(unittest.TestCase):
         with zipfile.ZipFile(next((self.folder / 'dist').glob('*.zip'))) as archive:
             self.assertEqual(archive.read('bin/' + self.project + '.exe'), self.pe())
             self.assertEqual(json.loads(archive.read('component.json'))['platform'], 'windows-amd64')
+            prefix = 'share/' + self.project + '/'
+            readme = archive.read(prefix + 'README.md').decode('utf-8')
+            for target in re.findall(r'\]\(([^)#]+)(?:#[^)]*)?\)', readme):
+                if '://' not in target:
+                    self.assertIn(prefix + target, archive.namelist(), target)
 
     def test_rejects_wrong_platform_binary(self):
         self.package('linux-amd64', self.pe(), expected=1)

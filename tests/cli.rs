@@ -729,6 +729,128 @@ fn ready_file_listing_refuses_a_file_in_place_of_a_directory() {
 }
 
 #[test]
+fn dictionary_skip_existing_completes_paired_sources_then_works_offline() {
+    use sha2::{Digest, Sha256};
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        thread,
+        time::{Duration, Instant},
+    };
+    use wifi_wordlists::catalog::DictionarySource;
+
+    let (temp, config, mut catalog) = fixture();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let dic = b"1\nword\n";
+    let aff = b"SET UTF-8\n";
+    let license = b"Synthetic fixture license\n";
+    let entry = &mut catalog.wordlists[0];
+    entry.url = Some(format!("{base}/primary-must-not-be-downloaded"));
+    entry.sha256 = Some(format!("{:x}", Sha256::digest(dic)));
+    entry.dictionary = Some(DictionarySource {
+        revision: "0".repeat(40),
+        aff_url: format!("{base}/aff"),
+        aff_sha256: format!("{:x}", Sha256::digest(aff)),
+        license_url: format!("{base}/license"),
+        license_sha256: format!("{:x}", Sha256::digest(license)),
+    });
+    fs::write(&config, toml::to_string(&catalog).unwrap()).unwrap();
+    let source = temp.path().join("input.dic");
+    fs::write(&source, dic).unwrap();
+    assert!(
+        cli(
+            &config,
+            &[
+                "import",
+                "--id",
+                "first",
+                "--file",
+                source.to_str().unwrap()
+            ]
+        )
+        .status
+        .success()
+    );
+    let dry = cli(
+        &config,
+        &[
+            "download",
+            "--id",
+            "first",
+            "--skip-existing",
+            "--dry-run",
+            "--json",
+        ],
+    );
+    assert!(dry.status.success());
+    assert_eq!(json_output(&dry)["results"][0]["status"], "planned");
+    assert!(!temp.path().join("library/first/.sources").exists());
+    let server = thread::spawn(move || {
+        for (expected, body) in [("/aff", aff.as_slice()), ("/license", license.as_slice())] {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e)
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(5))
+                    }
+                    Err(e) => panic!("server: {e}"),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0];
+            while !request.ends_with(b"\r\n\r\n") {
+                stream.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            assert!(String::from_utf8_lossy(&request).starts_with(&format!("GET {expected} ")));
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            stream.write_all(body).unwrap();
+        }
+    });
+    let args = ["download", "--id", "first", "--skip-existing", "--json"];
+    let downloaded = cli(&config, &args);
+    server.join().unwrap();
+    assert!(
+        downloaded.status.success(),
+        "{:?}",
+        json_output(&downloaded)
+    );
+    assert_eq!(json_output(&downloaded)["results"][0]["status"], "ok");
+    assert!(cli(&config, &args).status.success());
+    assert!(cli(&config, &["verify", "--id", "first"]).status.success());
+    fs::write(temp.path().join("library/first/first.txt"), b"").unwrap();
+    for dry_run in [false, true] {
+        let mut args = args.to_vec();
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let output = cli(&config, &args);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(
+            json_output(&output)["results"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("empty or non-file")
+        );
+    }
+}
+
+#[test]
 fn skip_existing_rejects_an_empty_archive_without_touching_it() {
     let (temp, config, _) = fixture();
     import_fixture(&config, "first", false);

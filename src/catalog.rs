@@ -148,6 +148,7 @@ impl Wordlist {
                 "receipt.json",
                 "ready",
                 ".wifi-wordlists-entry.json",
+                ".sources",
                 crate::candidate_counts::CACHE_FILE,
             ]
             .contains(&self.filename.to_ascii_lowercase().as_str()),
@@ -308,6 +309,18 @@ mod tests {
         for name in ["words.txt.gz", ".hidden.gz", "žodžiai.gz"] {
             e.filename = name.into();
             e.validate().unwrap();
+        }
+    }
+    #[test]
+    fn dictionary_sidecar_directory_is_reserved() {
+        let mut entry = Catalog::parse(include_str!("../catalog.toml"))
+            .unwrap()
+            .wordlists
+            .remove(0);
+        entry.format = Format::Plain;
+        for name in [".sources", ".SOURCES"] {
+            entry.filename = name.into();
+            assert!(entry.validate().is_err(), "{name}");
         }
     }
     #[test]

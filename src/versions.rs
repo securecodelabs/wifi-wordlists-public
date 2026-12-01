@@ -1,7 +1,7 @@
 //! Immutable local versions. Callers hold the Library lock for every operation.
 use crate::{
     engine::Control,
-    storage::{Library, reject_link, write_json},
+    storage::{Library, open_regular, reject_link, write_json},
 };
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -101,8 +101,8 @@ pub fn register(
         matches!(format, "text" | "hex"),
         "Wordlist format must be text or hex"
     );
-    reject_link(source)?;
-    let input = File::open(source)?;
+    control.check()?;
+    let input = open_regular(source)?;
     let initial = input.metadata()?;
     ensure!(
         initial.is_file() && initial.len() <= max_bytes,
@@ -193,12 +193,15 @@ pub fn register(
 pub fn info(library: &Library, id: &str) -> Result<Manifest> {
     let dir = directory(library, id)?;
     let path = dir.join("manifest.json");
-    reject_link(&path)?;
+    let input = open_regular(&path)?;
     ensure!(
-        fs::metadata(&path)?.len() <= 1024 * 1024,
+        input.metadata()?.len() <= 1024 * 1024,
         "Manifest exceeds 1 MiB"
     );
-    let mut manifest: Manifest = serde_json::from_slice(&fs::read(path)?)?;
+    let mut bytes = Vec::new();
+    input.take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 1024 * 1024, "Manifest exceeds 1 MiB");
+    let mut manifest: Manifest = serde_json::from_slice(&bytes)?;
     ensure!(
         manifest.schema_version == 2
             && manifest.id == id
@@ -219,8 +222,9 @@ pub fn info(library: &Library, id: &str) -> Result<Manifest> {
     ] {
         let file = dir.join(name);
         reject_link(&file)?;
+        let metadata = fs::metadata(file)?;
         ensure!(
-            fs::metadata(file)?.len() == size,
+            metadata.is_file() && metadata.len() == size,
             "Wordlist or index size changed; run library verify"
         );
     }
@@ -228,8 +232,8 @@ pub fn info(library: &Library, id: &str) -> Result<Manifest> {
 }
 
 pub fn file_hash(path: &Path, control: &Control) -> Result<String> {
-    reject_link(path)?;
-    let mut file = File::open(path)?;
+    control.check()?;
+    let mut file = open_regular(path)?;
     let mut hash = Sha256::new();
     let mut buffer = [0; 65536];
     loop {
@@ -353,27 +357,30 @@ pub fn sample(
     id: &str,
     offset: u64,
     count: u32,
+    control: &Control,
 ) -> Result<Vec<serde_json::Value>> {
+    control.check()?;
     ensure!(count <= 1000, "Sample count must be at most 1000");
     let manifest = info(library, id)?;
-    if offset >= manifest.lines {
+    if offset >= manifest.lines || count == 0 {
         return Ok(Vec::new());
     }
     let dir = directory(library, id)?;
     ensure!(
-        file_hash(&dir.join("index.bin"), &Control::default())? == manifest.index_sha256,
+        file_hash(&dir.join("index.bin"), control)? == manifest.index_sha256,
         "Wordlist index checksum mismatch"
     );
-    let mut index = File::open(dir.join("index.bin"))?;
+    let mut index = open_regular(&dir.join("index.bin"))?;
     index.seek(SeekFrom::Start((offset / STRIDE) * 8))?;
     let mut bytes = [0; 8];
     index.read_exact(&mut bytes)?;
     let position = u64::from_le_bytes(bytes);
     ensure!(position < manifest.bytes, "Invalid index offset");
-    let mut input = BufReader::new(File::open(dir.join("words.txt"))?);
+    let mut input = BufReader::new(open_regular(&dir.join("words.txt"))?);
     input.seek(SeekFrom::Start(position))?;
     let mut buffer = Vec::new();
     for _ in 0..offset % STRIDE {
+        control.check()?;
         ensure!(
             read_line(&mut input, &mut buffer)? > 0,
             "Truncated wordlist"
@@ -381,6 +388,7 @@ pub fn sample(
     }
     let mut result = Vec::new();
     for _ in 0..count {
+        control.check()?;
         if read_line(&mut input, &mut buffer)? == 0 {
             break;
         }

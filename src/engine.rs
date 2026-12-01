@@ -1,12 +1,11 @@
 use crate::{
     catalog::Wordlist,
-    storage::{DeleteKind, Library, Receipt, reject_link, write_json},
+    storage::{DeleteKind, Library, Receipt, open_regular, write_json},
 };
 use anyhow::{Context, Result, ensure};
 use md5::Md5;
 use sha2::{Digest, Sha256};
 use std::{
-    fs::File,
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
@@ -141,7 +140,7 @@ pub fn run(
             if entry.dictionary.is_some() && paths.archive.exists() {
                 ensure!(
                     crate::versions::file_hash(&paths.archive, control)?
-                        == entry.sha256.as_deref().unwrap_or(""),
+                        .eq_ignore_ascii_case(entry.sha256.as_deref().unwrap_or("")),
                     "Dictionary source checksum mismatch"
                 );
             } else {
@@ -174,8 +173,7 @@ pub fn run(
                 !paths.archive.exists(),
                 "Archive already exists; delete it explicitly before importing another"
             );
-            reject_link(source)?;
-            let mut input = File::open(source).context("Cannot open import file")?;
+            let mut input = open_regular(source).context("Cannot open import file")?;
             let length = input.metadata()?.len();
             ensure!(
                 input.metadata()?.is_file() && length > 0 && length <= entry.max_download_bytes,
@@ -230,8 +228,8 @@ pub fn hash_file(
     source: &str,
     control: &Control,
 ) -> Result<Receipt> {
-    reject_link(path)?;
-    let mut file = File::open(path)?;
+    control.check()?;
+    let mut file = open_regular(path)?;
     let length = file.metadata()?.len();
     ensure!(
         length > 0 && length <= entry.max_download_bytes,

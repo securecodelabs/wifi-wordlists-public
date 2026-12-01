@@ -706,6 +706,8 @@ fn execute(
                     } else if skip_existing {
                         let p = library.paths(entry)?;
                         match action {
+                            // A dictionary is a paired input: an existing .dic does
+                            // not imply its pinned affix/license downloads finished.
                             Action::Download if p.archive.try_exists()? => {
                                 let metadata = fs::metadata(&p.archive)?;
                                 ensure!(
@@ -713,7 +715,11 @@ fn execute(
                                     "Cannot skip an empty or non-file archive: {}",
                                     p.archive.display()
                                 );
-                                Some("Archive already exists; not reverified")
+                                if entry.dictionary.is_none() {
+                                    Some("Archive already exists; not reverified")
+                                } else {
+                                    None
+                                }
                             }
                             Action::Unpack if p.ready.try_exists()? => {
                                 ensure!(

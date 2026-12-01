@@ -79,6 +79,24 @@ pub fn reject_link(path: &Path) -> Result<()> {
     }
 }
 
+/// Reject special files before opening: opening a FIFO can block before callers
+/// get a chance to inspect the handle or respond to cancellation.
+pub fn open_regular(path: &Path) -> Result<File> {
+    reject_link(path)?;
+    ensure!(
+        fs::metadata(path)?.is_file(),
+        "Expected a regular file: {}",
+        path.display()
+    );
+    let file = File::open(path)?;
+    ensure!(
+        file.metadata()?.is_file(),
+        "Expected a regular file: {}",
+        path.display()
+    );
+    Ok(file)
+}
+
 impl Library {
     pub fn open(root: &Path) -> Result<(Self, LibraryLock)> {
         reject_link(root)?;

@@ -137,10 +137,13 @@ fn registration_is_idempotent_indexed_and_reference_protected() {
     assert_eq!(versions::list(&library).unwrap().len(), 1);
     for offset in [0, 4095, 4096, 4097, 8192, 10000] {
         assert_eq!(
-            versions::sample(&library, &manifest.id, offset, 1).unwrap()[0]["text"],
+            versions::sample(&library, &manifest.id, offset, 1, &control).unwrap()[0]["text"],
             format!("word{offset:05}")
         );
     }
+    control.cancel.store(true, Ordering::Relaxed);
+    assert!(versions::sample(&library, &manifest.id, 0, 1, &control).is_err());
+    control.cancel.store(false, Ordering::Relaxed);
     versions::reference(&library, &manifest.id, "job-one", true).unwrap();
     versions::reference(&library, &manifest.id, "job-two", true).unwrap();
     assert!(versions::delete(&library, &manifest.id).is_err());
@@ -283,7 +286,7 @@ fn changed_sparse_index_and_utf16_fail_before_use() {
     assert_eq!(manifest.histogram[8], 1);
     let dir = versions::directory(&library, &manifest.id).unwrap();
     fs::write(dir.join("index.bin"), 1u64.to_le_bytes()).unwrap();
-    assert!(versions::sample(&library, &manifest.id, 0, 1).is_err());
+    assert!(versions::sample(&library, &manifest.id, 0, 1, &Control::default()).is_err());
     fs::write(&source, b"\xff\xfep\0a\0\n\0").unwrap();
     assert!(
         versions::register(
@@ -323,14 +326,14 @@ fn paired_dictionary_download_retries_after_primary_was_already_imported() {
     entry.filename = "test.dic".into();
     entry.format = Format::Plain;
     entry.url = Some(format!("{base}/primary-must-not-be-downloaded"));
-    entry.sha256 = Some(format!("{:x}", Sha256::digest(dic)));
+    entry.sha256 = Some(format!("{:X}", Sha256::digest(dic)));
     entry.md5 = None;
     entry.dictionary = Some(DictionarySource {
         revision: "0".repeat(40),
         aff_url: format!("{base}/aff"),
-        aff_sha256: format!("{:x}", Sha256::digest(aff)),
+        aff_sha256: format!("{:X}", Sha256::digest(aff)),
         license_url: format!("{base}/license"),
-        license_sha256: format!("{:x}", Sha256::digest(license)),
+        license_sha256: format!("{:X}", Sha256::digest(license)),
     });
     let control = Control::default();
     engine::run(&library, &entry, &Action::Import(source), &control).unwrap();
@@ -360,6 +363,8 @@ fn paired_dictionary_download_retries_after_primary_was_already_imported() {
     });
     engine::run(&library, &entry, &Action::Download, &control).unwrap();
     server.join().unwrap();
+    // All three uppercase checksums must work offline on subsequent reuse too.
+    engine::run(&library, &entry, &Action::Download, &control).unwrap();
     let (_, aff_path, provenance) =
         wifi_wordlists::dictionary::inputs(&library, &entry, &control).unwrap();
     assert_eq!(provenance["license_text"], "Synthetic fixture license\n");

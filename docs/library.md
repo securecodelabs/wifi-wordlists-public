@@ -10,6 +10,9 @@ copies the input once into managed storage. Default format is text, source label
 is `local-file`, and the default `--max-bytes` limit is 256 GiB. Input bytes are
 preserved. Lines are bounded to 1 MiB; text may contain non-UTF-8 bytes. Hex input
 must contain even-length hexadecimal lines. No candidate-length filtering occurs.
+Inputs and manifests must be regular files; pipes and devices are rejected before
+opening them. `library sample` observes cancellation while validating its sparse
+index and reading lines.
 
 Versions live at `versions/ID/` with `words.txt`, `manifest.json`, `index.bin` and
 an optional `references/` directory. IDs hash the canonical manifest with an empty

@@ -53,6 +53,32 @@ fn import(lib: &Library, e: &Wordlist, path: &Path) {
 }
 
 #[test]
+fn non_file_partial_is_rejected_before_connecting() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let mut entry = entry(Format::Plain);
+    entry.url = Some("http://127.0.0.1:1/no-request-expected".into());
+    library.prepare(&entry).unwrap();
+    let partial = library.paths(&entry).unwrap().partial;
+    fs::create_dir(&partial).unwrap();
+    let error = run(&library, &entry, &Action::Download, &Control::default()).unwrap_err();
+    assert!(error.to_string().contains("regular file"), "{error:#}");
+    #[cfg(unix)]
+    {
+        fs::remove_dir(&partial).unwrap();
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&partial)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let error = run(&library, &entry, &Action::Download, &Control::default()).unwrap_err();
+        assert!(error.to_string().contains("regular file"), "{error:#}");
+    }
+}
+
+#[test]
 fn all_extraction_formats_publish_exact_counts_without_changing_ready_files() {
     use wifi_wordlists::candidate_counts::{CACHE_FILE, fingerprint};
     let data = b"\xef\xbb\xbfshort\r\npassword\n12345678\r\n\nlastword";
