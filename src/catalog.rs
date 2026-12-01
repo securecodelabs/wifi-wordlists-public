@@ -2,7 +2,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
-    fs,
+    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -155,6 +155,7 @@ impl Wordlist {
             "Filename conflicts with manager metadata"
         );
         ensure!(!self.name.trim().is_empty(), "Name is empty");
+        ensure!(!self.license.trim().is_empty(), "License is empty");
         validate_url(&self.source_page)?;
         if let Some(url) = &self.url {
             validate_url(url)?;
@@ -231,11 +232,15 @@ impl Catalog {
         let path = path
             .canonicalize()
             .context("Cannot find catalog.toml; pass --config PATH")?;
+        let input = crate::storage::open_regular(&path)?;
         ensure!(
-            fs::metadata(&path)?.len() <= 1024 * 1024,
+            input.metadata()?.len() <= 1024 * 1024,
             "Catalog exceeds 1 MiB"
         );
-        let mut catalog = Self::parse(&fs::read_to_string(&path)?)?;
+        let mut text = String::new();
+        input.take(1024 * 1024 + 1).read_to_string(&mut text)?;
+        ensure!(text.len() <= 1024 * 1024, "Catalog exceeds 1 MiB");
+        let mut catalog = Self::parse(&text)?;
         if catalog.storage_dir.is_relative() {
             catalog.storage_dir = path.parent().unwrap().join(&catalog.storage_dir);
         }
@@ -246,6 +251,7 @@ impl Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     #[test]
     fn shipped_catalog() {
         let c = Catalog::parse(include_str!("../catalog.toml")).unwrap();
@@ -256,6 +262,39 @@ mod tests {
                 .iter()
                 .all(|e| e.id != "probable-wpa-collection")
         );
+    }
+
+    #[test]
+    fn catalog_loading_rejects_non_files_and_oversized_input() {
+        let temp = tempfile::tempdir().unwrap();
+        let error = Catalog::load(temp.path()).unwrap_err();
+        assert!(error.to_string().contains("regular file"), "{error:#}");
+        let path = temp.path().join("large.toml");
+        fs::write(&path, vec![b'x'; 1024 * 1024 + 1]).unwrap();
+        assert!(
+            Catalog::load(&path)
+                .unwrap_err()
+                .to_string()
+                .contains("1 MiB")
+        );
+    }
+
+    #[test]
+    fn catalog_entries_require_nonblank_license_provenance() {
+        let mut entry = Catalog::parse(include_str!("../catalog.toml"))
+            .unwrap()
+            .wordlists
+            .remove(0);
+        for license in ["", " \t\r\n"] {
+            entry.license = license.into();
+            assert!(
+                entry
+                    .validate()
+                    .unwrap_err()
+                    .to_string()
+                    .contains("License")
+            );
+        }
     }
     #[test]
     fn windows_paths_rejected() {

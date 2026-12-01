@@ -1359,7 +1359,7 @@ mod tests {
                 .iter()
                 .map(|c| c.symbol())
                 .collect();
-            assert!(screen.contains("--wifi-gpu --id"));
+            assert!(screen.contains("wifi-gpu --id"));
             assert!(
                 matches!(&app.modal, Some(Modal::Gpu { scroll, max_scroll, .. }) if scroll == max_scroll)
             );

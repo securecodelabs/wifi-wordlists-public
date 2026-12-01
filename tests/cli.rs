@@ -172,6 +172,16 @@ fn gpu_guide_cli_uses_actual_nested_files_and_explicit_executable_and_capture() 
         words.canonicalize().unwrap()
     );
     let text = report["text"].as_str().unwrap();
+    let rerun = text.lines().last().unwrap();
+    // Execute the generated subcommand/options through the real CLI parser.
+    // The sample hash path is a single whitespace-free placeholder on both shells.
+    let rerun_args: Vec<_> = rerun.split_whitespace().skip(1).collect();
+    let rerun_output = cli(&config, &rerun_args);
+    assert!(
+        rerun_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&rerun_output.stderr)
+    );
     assert!(text.contains(if cfg!(windows) {
         "O''Brien $words.txt"
     } else {
@@ -252,6 +262,57 @@ fn direct_executable_uses_its_adjacent_catalog_from_another_directory() {
     assert!(text.contains("portable app"));
     assert!(!bundle.join("library").exists());
     assert!(!unrelated.join("library").exists());
+}
+
+#[test]
+fn release_layout_finds_its_catalog_without_depending_on_working_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = temp.path().join("portable bundle");
+    let bin = bundle.join("bin");
+    let share = bundle.join("share/wifi-wordlists");
+    let unrelated = temp.path().join("unrelated");
+    for path in [&bin, &share, &unrelated] {
+        fs::create_dir_all(path).unwrap();
+    }
+    let exe = bin.join("wifi-wordlists.exe");
+    fs::copy(env!("CARGO_BIN_EXE_wifi-wordlists"), &exe).unwrap();
+    fs::write(share.join("catalog.toml"), include_str!("../catalog.toml")).unwrap();
+    let bad_config = unrelated.join("catalog.toml");
+    fs::write(&bad_config, "invalid catalog").unwrap();
+    let output = Command::new(&exe)
+        .current_dir(&unrelated)
+        .args(["check", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert_eq!(
+        Path::new(json_output(&output)["config"].as_str().unwrap()),
+        share.join("catalog.toml").canonicalize().unwrap()
+    );
+    assert!(!share.join("library").exists());
+    let explicit = Command::new(&exe)
+        .current_dir(&unrelated)
+        .arg("--config")
+        .arg(&bad_config)
+        .args(["check", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(explicit.status.code(), Some(1));
+    fs::write(bin.join("catalog.toml"), include_str!("../catalog.toml")).unwrap();
+    let adjacent = Command::new(&exe)
+        .current_dir(&unrelated)
+        .args(["check", "--json"])
+        .output()
+        .unwrap();
+    assert!(adjacent.status.success());
+    assert_eq!(
+        Path::new(json_output(&adjacent)["config"].as_str().unwrap()),
+        bin.join("catalog.toml").canonicalize().unwrap()
+    );
 }
 
 fn fixture() -> (tempfile::TempDir, std::path::PathBuf, Catalog) {
