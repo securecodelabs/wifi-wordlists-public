@@ -25,7 +25,7 @@ use wifi_wordlists::{
     after_help = "No command opens the arrow-key menu. Use COMMAND --help for options. Public v2 accepts canonical subcommands and named --id selectors only."
 )]
 pub struct Args {
-    /// Catalog path (defaults to catalog.toml beside the executable).
+    /// Catalog path (default: beside the executable, release share directory, then cwd).
     #[arg(long, global = true)]
     config: Option<PathBuf>,
     /// Override storage for this invocation; relative paths use the current directory.
@@ -264,8 +264,16 @@ fn find<'a>(catalog: &'a Catalog, id: &str) -> Result<&'a Wordlist> {
 fn default_config() -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("catalog.toml")))
-        .filter(|p| p.is_file())
+        .and_then(|app| {
+            let directory = app.parent()?;
+            let adjacent = directory.join("catalog.toml");
+            let bundled = directory
+                .parent()
+                .map(|parent| parent.join("share/wifi-wordlists/catalog.toml"));
+            std::iter::once(adjacent)
+                .chain(bundled)
+                .find(|p| p.is_file())
+        })
         .unwrap_or_else(|| "catalog.toml".into())
 }
 fn emit(json_output: bool, value: Value, text: impl AsRef<str>) -> Result<()> {

@@ -14,9 +14,13 @@ The menu requires terminal input and output. Redirected menu invocations, unknow
 
 Global options work before or after an action.
 
+Catalogs must be regular UTF-8 files no larger than 1 MiB. Every catalog entry
+requires a nonblank license/provenance label; use an explicit value such as
+`Unknown` when the source does not supply a license.
+
 | Option | Meaning |
 | --- | --- |
-| `--config PATH` | Load a TOML catalog. Default: beside the executable, then the current directory. |
+| `--config PATH` | Load a TOML catalog. Default search order: `catalog.toml` beside the executable, `../share/wifi-wordlists/catalog.toml` in a release bundle, then the current directory. An explicit path overrides discovery. |
 | `--storage-dir PATH` | Override storage for this invocation without editing TOML. A relative override is resolved against the current directory; the catalog's own relative `storage_dir` is resolved against the catalog location. |
 | `--json` | One JSON result on stdout; no progress output. Not available for TUI or text preview. |
 | `--quiet` | Suppress progress on stderr; preserve final output and errors. |

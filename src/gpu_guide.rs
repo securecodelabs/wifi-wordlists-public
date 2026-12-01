@@ -191,7 +191,7 @@ impl GpuGuide {
         lines.push(r#"Alternative runtimes: --backend opencl, or --cpu. For example:
 "$gpu" recover --cpu --hashes "$hashes" --wordlist "$words" --output "$result" --session "$session""#.into());
         lines.push("Use 8-63-byte candidates, one per line; UTF-16 is rejected. Exit codes: 0 recovered, 1 error, 2 exhausted, 3 interrupted, 4 limit.".into());
-        lines.push(format!("To print copyable text after exiting the menu:\nwifi-wordlists --wifi-gpu --id {} --file-index {} --hashes /path/your-capture.hc22000", self.id,index+1));
+        lines.push(format!("To print copyable text after exiting the menu (repeat --config/--storage-dir if using overrides):\nwifi-wordlists wifi-gpu --id {} --file-index {} --hashes /path/your-capture.hc22000", self.id,index+1));
         Ok(lines.join("\n\n"))
     }
 
@@ -246,7 +246,7 @@ impl GpuGuide {
         lines.push("Alternative runtimes: append --backend opencl to the recovery command, or --cpu for CPU-only work. Choose one runtime; --cpu cannot be combined with GPU options. CPU mode needs no GPU driver.".into());
         lines.push("& $gpu recover --backend opencl --hashes $hashes --wordlist $words --output $result --session $session\n& $gpu recover --cpu --hashes $hashes --wordlist $words --output $result --session $session".into());
         lines.push("Exit codes: 0 = all recovered; 1 = error; 2 = candidates exhausted; 3 = Ctrl+C; 4 = configured limit reached. A wordlist can only recover passwords represented by its candidates.".into());
-        lines.push(format!("To print copyable text, exit the menu and run this from the wifi-wordlists folder (repeat --config/--storage-dir if using overrides):\n.\\wifi-wordlists.exe --wifi-gpu --id {} --file-index {} --hashes 'C:\\path\\your-capture.hc22000'", self.id, index + 1));
+        lines.push(format!("To print copyable text, exit the menu and run this from the wifi-wordlists folder (repeat --config/--storage-dir if using overrides):\n.\\wifi-wordlists.exe wifi-gpu --id {} --file-index {} --hashes 'C:\\path\\your-capture.hc22000'", self.id, index + 1));
         Ok(lines.join("\n\n"))
     }
 }

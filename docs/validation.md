@@ -1,5 +1,28 @@
 # Wordlists public snapshot validation
 
+## v0.7.3: repeated three-pass review
+
+Reviewed locally on 2026-12-01 in three sequential passes:
+
+1. CLI and release portability: generated GPU-guide commands used a removed alias;
+   released binaries also failed to discover `share/wifi-wordlists/catalog.toml`
+   when launched from another directory. Both paths now have regression coverage.
+2. Catalog input and provenance: a FIFO catalog blocked loading, file growth could
+   bypass the initial size check, and blank catalog licenses bypassed custom-input
+   validation. Catalog reads are now bounded and require a regular file; catalog
+   entries require nonblank license/provenance labels.
+3. Final fixes, storage safeguards, generated commands and packaging: checked the
+   updated command through the actual CLI and exercised real archives on both
+   platforms from unrelated working directories. Earlier release smoke checks ran
+   from the repository directory, which masked the catalog-discovery defect.
+
+Validation: 152 Rust tests on Windows and 153 on Linux in `wslc`, six Python
+packaging tests, formatting, Clippy with warnings denied, optimized builds, static
+security checks and clean secret scans. The locked dependency audit reported zero
+vulnerabilities and no warnings. Both local archives passed file and checksum
+verification, version checks and bundled-catalog discovery outside the repository.
+Preparation remains version 3; word-generation semantics are unchanged.
+
 ## v0.7.2: three review passes
 
 Reviewed locally on 2026-12-01 in three sequential passes:

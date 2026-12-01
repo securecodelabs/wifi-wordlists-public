@@ -32,7 +32,7 @@ fn success(output: Output) -> Value {
 
 #[cfg(unix)]
 #[test]
-fn fifo_inputs_and_manifests_fail_promptly_instead_of_blocking() {
+fn fifo_inputs_manifests_and_catalogs_fail_promptly_instead_of_blocking() {
     use std::{
         process::Stdio,
         thread,
@@ -109,13 +109,15 @@ fn fifo_inputs_and_manifests_fail_promptly_instead_of_blocking() {
             "original",
         ],
         vec!["library", "info", "--id", id],
+        vec!["check"],
     ] {
+        let config = if args[0] == "check" {
+            pipe
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/catalog.toml")
+        };
         let mut child = Command::new(env!("CARGO_BIN_EXE_wifi-wordlists"))
-            .args([
-                "--config",
-                concat!(env!("CARGO_MANIFEST_DIR"), "/catalog.toml"),
-                "--storage-dir",
-            ])
+            .args(["--config", config, "--storage-dir"])
             .arg(&storage)
             .args(&args)
             .arg("--json")
