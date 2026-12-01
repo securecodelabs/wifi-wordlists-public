@@ -52,7 +52,9 @@ pub fn download_sources(library: &Library, entry: &Wordlist, control: &Control) 
     for extra in extras(entry)? {
         sources.prepare(&extra)?;
         let path = sources.paths(&extra)?.archive;
-        if path.exists() && file_hash(&path, control)? == extra.sha256.as_deref().unwrap() {
+        if path.exists()
+            && file_hash(&path, control)?.eq_ignore_ascii_case(extra.sha256.as_deref().unwrap())
+        {
             continue;
         }
         runtime.block_on(crate::download::download(&sources, &extra, control))?;
@@ -67,11 +69,12 @@ pub fn inputs(
 ) -> Result<(PathBuf, PathBuf, serde_json::Value)> {
     let primary = library.paths(entry)?.archive;
     ensure!(
-        file_hash(&primary, control)?
-            == entry
+        file_hash(&primary, control)?.eq_ignore_ascii_case(
+            entry
                 .sha256
                 .as_deref()
                 .context("Missing dictionary checksum")?,
+        ),
         "Dictionary source checksum mismatch"
     );
     let source = entry
@@ -87,7 +90,7 @@ pub fn inputs(
     for extra in &extras {
         let path = sources.paths(extra)?.archive;
         ensure!(
-            file_hash(&path, control)? == extra.sha256.as_deref().unwrap(),
+            file_hash(&path, control)?.eq_ignore_ascii_case(extra.sha256.as_deref().unwrap()),
             "Paired dictionary file checksum mismatch"
         );
         paths.push(path);

@@ -1,5 +1,9 @@
 //! Explicit UTF-8 normalization, case variants and Lithuanian transliteration.
-use crate::{engine::Control, storage::Library, versions};
+use crate::{
+    engine::Control,
+    storage::{Library, open_regular},
+    versions,
+};
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -336,7 +340,7 @@ fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
         .dict_str("0\n")
         .build()
         .context("Invalid dictionary affix rules")?;
-    let mut reader = BufReader::new(File::open(source)?);
+    let mut reader = BufReader::new(open_regular(source)?);
     let mut buffer = Vec::new();
     versions::read_line(&mut reader, &mut buffer)?;
     let expected: u64 = std::str::from_utf8(&buffer)?
@@ -425,7 +429,7 @@ pub fn prepare(
         expand(source, &fs::read_to_string(affix)?, &mut writer)?;
         Some(hash)
     } else {
-        let mut reader = BufReader::new(File::open(source)?);
+        let mut reader = BufReader::new(open_regular(source)?);
         let mut buffer = Vec::new();
         let mut first = true;
         while versions::read_line(&mut reader, &mut buffer)? > 0 {

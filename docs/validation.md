@@ -1,5 +1,30 @@
 # Wordlists public snapshot validation
 
+## v0.7.2: three review passes
+
+Reviewed locally on 2026-12-01 in three sequential passes:
+
+1. Dictionary and CLI correctness: accept uppercase pinned checksums consistently,
+   complete affix/license downloads with `--skip-existing`, and reserve `.sources`.
+2. Storage and cancellation: reject special files before blocking opens, validate
+   partial-download file types, bound manifest reads, and pass cancellation through
+   sparse-index validation and sampling.
+3. Final changes, provenance and packaging: reject blank custom licenses, include
+   the README's contributing link target, and check the fixes and release contents.
+
+Validation: 149 Rust tests on Windows and 150 on Linux in `wslc`, six Python
+packaging tests, formatting, Clippy with warnings denied, and optimized builds.
+Static security checks and redacted secret scans passed; the current locked
+dependency audit reported zero vulnerabilities and no warnings. Linux regression
+tests use real FIFOs with a timeout to detect blocked imports/preparation/metadata
+reads and check that invalid partial files fail before network requests.
+
+Two synthetic plain/dictionary fixtures produced identical manifests, immutable
+IDs, statistics and bytes with the published v0.7.1 Windows binary and both new
+platform binaries. A freshly prepared list recovered all 37 bundled `wifi-gpu`
+synthetic records using its CPU backend. Preparation remains version 3; this release
+does not change word-generation semantics or regenerate the complete Lithuanian list.
+
 ## Review fixes: preparation version 3
 
 Validated locally on 2026-12-01 after fixing all eight review findings:

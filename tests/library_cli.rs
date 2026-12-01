@@ -30,6 +30,124 @@ fn success(output: Output) -> Value {
     value
 }
 
+#[cfg(unix)]
+#[test]
+fn fifo_inputs_and_manifests_fail_promptly_instead_of_blocking() {
+    use std::{
+        process::Stdio,
+        thread,
+        time::{Duration, Instant},
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let storage = temp.path().join("library");
+    let fifo = temp.path().join("pipe");
+    assert!(
+        Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let source = temp.path().join("input.txt");
+    fs::write(&source, b"word\n").unwrap();
+    let source = source.to_str().unwrap();
+    let pipe = fifo.to_str().unwrap();
+    let imported = success(run(
+        &storage,
+        &[
+            "library",
+            "import",
+            "--file",
+            source,
+            "--license",
+            "Synthetic",
+            "--json",
+        ],
+    ));
+    let id = imported["manifest"]["id"].as_str().unwrap();
+    let manifest = storage.join("versions").join(id).join("manifest.json");
+    fs::remove_file(&manifest).unwrap();
+    assert!(
+        Command::new("mkfifo")
+            .arg(&manifest)
+            .status()
+            .unwrap()
+            .success()
+    );
+    for args in [
+        vec![
+            "library",
+            "import",
+            "--file",
+            pipe,
+            "--license",
+            "Synthetic",
+        ],
+        vec!["import", "--id", "probable-wpa-top204k", "--file", pipe],
+        vec![
+            "prepare",
+            "--file",
+            pipe,
+            "--license",
+            "Synthetic",
+            "--case",
+            "original",
+            "--transliteration",
+            "original",
+        ],
+        vec![
+            "prepare",
+            "--file",
+            source,
+            "--affix",
+            pipe,
+            "--license",
+            "Synthetic",
+            "--case",
+            "original",
+            "--transliteration",
+            "original",
+        ],
+        vec!["library", "info", "--id", id],
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_wifi-wordlists"))
+            .args([
+                "--config",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/catalog.toml"),
+                "--storage-dir",
+            ])
+            .arg(&storage)
+            .args(&args)
+            .arg("--json")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if child.try_wait().unwrap().is_some() {
+                break;
+            }
+            if Instant::now() >= deadline {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                panic!("FIFO blocked operation: {args:?}");
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let error = report["error"]
+            .as_str()
+            .or_else(|| report["results"][0]["message"].as_str());
+        assert!(
+            error.is_some_and(|message| message.contains("regular file")),
+            "{report}"
+        );
+    }
+}
+
 #[test]
 fn preview_does_not_publish_and_registered_version_is_reusable() {
     let temp = tempfile::tempdir().unwrap();
@@ -93,6 +211,34 @@ fn preview_does_not_publish_and_registered_version_is_reusable() {
         &storage,
         &["library", "delete", "--id", id, "--yes", "--json"],
     ));
+}
+
+#[test]
+fn custom_preparation_rejects_blank_license_before_reading_input() {
+    let temp = tempfile::tempdir().unwrap();
+    let storage = temp.path().join("library");
+    for license in ["", " \t\n"] {
+        let output = run(
+            &storage,
+            &[
+                "prepare",
+                "--file",
+                "missing-source.txt",
+                "--license",
+                license,
+                "--case",
+                "original",
+                "--transliteration",
+                "original",
+                "--json",
+            ],
+        );
+        assert_eq!(output.status.code(), Some(1));
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["error"], "License must not be empty");
+        assert!(!storage.join("versions").exists());
+        assert_eq!(fs::read_dir(&storage).unwrap().count(), 1); // Only the lock file.
+    }
 }
 
 #[test]

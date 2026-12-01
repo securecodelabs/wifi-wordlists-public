@@ -70,7 +70,7 @@ Do not mix `--id` and `--all`; positional IDs are rejected. Duplicate IDs run on
 | --- | --- |
 | `--dry-run` | Plan operations without downloads, extraction, deletion or library creation. This is a plan, not a guarantee that the eventual network/file operation will succeed. |
 | `--continue-on-error` | Continue with the next entry after failure; return exit code 1 if any entry failed. Without it, stop after the first failed entry. |
-| `--skip-existing` | Download/unpack only: skip nonempty archive files/ready directories without re-verifying their contents. Empty archives and wrong filesystem types are errors, also with `--dry-run`. It does not overwrite existing data or skip other errors. |
+| `--skip-existing` | Download/unpack only: skip nonempty archive files/ready directories without re-verifying their contents. Empty archives and wrong filesystem types are errors, also with `--dry-run`. Dictionary downloads always verify and reuse existing pinned inputs, completing missing affix/license files; their dry runs report `planned`. It does not overwrite existing data or skip other errors. |
 | `--unpack-after` | Download/import only: unpack only after success. With download `--skip-existing`, an existing archive can still be unpacked if its ready directory is absent. |
 
 No operation overwrites an existing completed archive or ready directory. Delete explicitly first to replace it. Resumable `.partial` files are managed internally: repeat the download command to resume when the server supports it.

@@ -132,7 +132,17 @@ pub async fn download(library: &Library, entry: &Wordlist, control: &Control) ->
     } else {
         None
     };
-    let partial_size = fs::metadata(&p.partial).map(|m| m.len()).unwrap_or(0);
+    let partial_size = match fs::metadata(&p.partial) {
+        Ok(metadata) => {
+            ensure!(
+                metadata.is_file(),
+                "Partial download must be a regular file"
+            );
+            metadata.len()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(error) => return Err(error).context("Cannot inspect partial download"),
+    };
     let usable = old.filter(|r| {
         r.url == url
             && (strong_etag(&r.validator) || strong_date(&r.validator, r.response_date.as_deref()))
