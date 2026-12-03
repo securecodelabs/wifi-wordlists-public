@@ -321,7 +321,7 @@ fn text_line(bytes: &[u8]) -> Result<&str> {
     Ok(line)
 }
 
-fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
+fn expand(source: &Path, aff: &str, scratch: &Path, writer: &mut Writer<'_>) -> Result<()> {
     let flags = validate_affix(aff)?;
     // zspell's suggestion-table parser is unsuitable for the pinned LT comments.
     // Validate the full source first, then pass only word-generation directives.
@@ -347,7 +347,7 @@ fn expand(source: &Path, aff: &str, writer: &mut Writer<'_>) -> Result<()> {
         .trim()
         .parse()
         .context("Invalid dictionary entry count")?;
-    let forms_file = tempfile::NamedTempFile::new_in(&writer.library.root)?;
+    let forms_file = tempfile::NamedTempFile::new_in(scratch)?;
     let forms = Connection::open(forms_file.path())?;
     forms.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA temp_store=FILE; PRAGMA cache_size=-8192; CREATE TABLE forms(word TEXT PRIMARY KEY) WITHOUT ROWID; BEGIN IMMEDIATE;")?;
     let mut entries = 0;
@@ -426,7 +426,12 @@ pub fn prepare(
             "Affix file exceeds 2 MiB"
         );
         let hash = versions::file_hash(affix, control)?;
-        expand(source, &fs::read_to_string(affix)?, &mut writer)?;
+        expand(
+            source,
+            &fs::read_to_string(affix)?,
+            temporary.path(),
+            &mut writer,
+        )?;
         Some(hash)
     } else {
         let mut reader = BufReader::new(open_regular(source)?);

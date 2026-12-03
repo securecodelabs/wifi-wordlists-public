@@ -593,9 +593,15 @@ fn cancellation_interrupts_raw_affix_expansion_and_cleans_both_databases() {
             expanding = fs::read_dir(&library.root).unwrap().any(|entry| {
                 // Windows directory metadata may lag an open writer. Query a
                 // file handle so this observes SQLite's active staging writes.
-                fs::File::open(entry.unwrap().path())
-                    .and_then(|file| file.metadata())
-                    .is_ok_and(|meta| meta.is_file() && meta.len() >= 65536)
+                fs::read_dir(entry.unwrap().path())
+                    .ok()
+                    .is_some_and(|files| {
+                        files.filter_map(Result::ok).any(|file| {
+                            fs::File::open(file.path())
+                                .and_then(|file| file.metadata())
+                                .is_ok_and(|meta| meta.is_file() && meta.len() >= 65536)
+                        })
+                    })
             });
             if expanding {
                 break;

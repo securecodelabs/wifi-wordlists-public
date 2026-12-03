@@ -1,5 +1,14 @@
 # Wordlists public snapshot validation
 
+## v0.8.0: v2 integration
+
+On 2026-12-03, 153 Windows and 154 Linux Rust tests passed, including durable
+publication/cleanup and server-helper integration. The matched six-executable
+acceptance suite covered Lithuanian preparation, retained versions and actual
+CPU/HIP recovery. See [v2 validation and release set](v2-release.md).
+
+The reports below describe earlier releases, not the current integration boundary.
+
 ## v0.7.3: repeated three-pass review
 
 Reviewed locally on 2026-12-01 in three sequential passes:
@@ -124,7 +133,7 @@ These are base words, without any numeric mask expansion. Native/ASCII variants 
 all four casing choices are explicit. The prepared file and its license-bearing
 manifest remain local; they are excluded from the public source snapshot.
 
-## Integration boundary
+## Historical integration boundary at initial publication
 
 HTTP resumable uploads, remote library operations, job references and GPU use of the
 sparse index remain planned work in the recovery API/client/engine projects. The

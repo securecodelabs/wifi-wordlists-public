@@ -691,6 +691,7 @@ fn execute(
         (lib, Some(lock))
     };
     let control = Control::default();
+    control.watch_parent();
     let signal = control.cancel.clone();
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
         .context("Cannot install Ctrl+C handler")?;

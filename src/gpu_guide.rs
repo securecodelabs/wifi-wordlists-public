@@ -183,13 +183,13 @@ impl GpuGuide {
         lines.push(
             r#""$gpu" devices
 "$gpu" inspect --hashes "$hashes"
-"$gpu" recover --hashes "$hashes" --wordlist "$words" --output "$result" --session "$session""#
+"$gpu" recover --mode wordlist --hashes "$hashes" --wordlist "$words" --results-file "$result" --checkpoint-file "$session""#
                 .into(),
         );
         lines.push("Ctrl+C saves progress. Resume with the original files:".into());
-        lines.push(r#""$gpu" recover --hashes "$hashes" --wordlist "$words" --output "$result" --resume "$session""#.into());
-        lines.push(r#"Alternative runtimes: --backend opencl, or --cpu. For example:
-"$gpu" recover --cpu --hashes "$hashes" --wordlist "$words" --output "$result" --session "$session""#.into());
+        lines.push(r#""$gpu" recover --mode wordlist --hashes "$hashes" --wordlist "$words" --results-file "$result" --resume-from "$session""#.into());
+        lines.push(r#"Alternative runtimes: --backend opencl, or --backend cpu. For example:
+"$gpu" recover --mode wordlist --backend cpu --hashes "$hashes" --wordlist "$words" --results-file "$result" --checkpoint-file "$session""#.into());
         lines.push("Use 8-63-byte candidates, one per line; UTF-16 is rejected. Exit codes: 0 recovered, 1 error, 2 exhausted, 3 interrupted, 4 limit.".into());
         lines.push(format!("To print copyable text after exiting the menu (repeat --config/--storage-dir if using overrides):\nwifi-wordlists wifi-gpu --id {} --file-index {} --hashes /path/your-capture.hc22000", self.id,index+1));
         Ok(lines.join("\n\n"))
@@ -235,16 +235,16 @@ impl GpuGuide {
         lines.push("& $gpu devices\n& $gpu inspect --hashes $hashes".into());
         lines.push("3. Start wordlist recovery (Vulkan is the default):".into());
         lines.push(
-            "& $gpu recover --hashes $hashes --wordlist $words --output $result --session $session"
+            "& $gpu recover --mode wordlist --hashes $hashes --wordlist $words --results-file $result --checkpoint-file $session"
                 .into(),
         );
         lines.push("Press Ctrl+C to stop and save progress. To resume, repeat the path assignments and keep the same capture, wordlist and output path:".into());
         lines.push(
-            "& $gpu recover --hashes $hashes --wordlist $words --output $result --resume $session"
+            "& $gpu recover --mode wordlist --hashes $hashes --wordlist $words --results-file $result --resume-from $session"
                 .into(),
         );
-        lines.push("Alternative runtimes: append --backend opencl to the recovery command, or --cpu for CPU-only work. Choose one runtime; --cpu cannot be combined with GPU options. CPU mode needs no GPU driver.".into());
-        lines.push("& $gpu recover --backend opencl --hashes $hashes --wordlist $words --output $result --session $session\n& $gpu recover --cpu --hashes $hashes --wordlist $words --output $result --session $session".into());
+        lines.push("Alternative runtimes: append --backend opencl to the recovery command, or --backend cpu for CPU work. Choose one backend; CPU cannot be combined with GPU options. CPU mode needs no GPU driver.".into());
+        lines.push("& $gpu recover --mode wordlist --backend opencl --hashes $hashes --wordlist $words --results-file $result --checkpoint-file $session\n& $gpu recover --mode wordlist --backend cpu --hashes $hashes --wordlist $words --results-file $result --checkpoint-file $session".into());
         lines.push("Exit codes: 0 = all recovered; 1 = error; 2 = candidates exhausted; 3 = Ctrl+C; 4 = configured limit reached. A wordlist can only recover passwords represented by its candidates.".into());
         lines.push(format!("To print copyable text, exit the menu and run this from the wifi-wordlists folder (repeat --config/--storage-dir if using overrides):\n.\\wifi-wordlists.exe wifi-gpu --id {} --file-index {} --hashes 'C:\\path\\your-capture.hc22000'", self.id, index + 1));
         Ok(lines.join("\n\n"))
@@ -302,12 +302,12 @@ mod tests {
         }
         assert!(!text.contains("one.txt"));
         assert!(text.contains(if cfg!(windows) {
-            "--resume $session"
+            "--resume-from $session"
         } else {
-            "--resume \"$session\""
+            "--resume-from \"$session\""
         }));
         assert!(text.contains("--backend opencl"));
-        assert!(text.contains("--cpu --hashes"));
+        assert!(text.contains("--backend cpu --hashes"));
         assert!(text.contains("fixture-2-results.json"));
         assert!(!text.contains("Replace the $hashes placeholder"));
         assert!(guide.text(2).is_err());

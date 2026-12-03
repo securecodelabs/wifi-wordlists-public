@@ -78,3 +78,9 @@ Full affix expansion is much larger than the source dictionary. Its SHA-256 is
 These are historical results from preparation version 2. They are not the checksum,
 ordering or exact counts of the corrected version 3 generator. See
 [validation evidence](validation.md). This generated list is not bundled in Git.
+
+## Use through recovery v2
+
+The recovery API invokes this same executable and catalog. `wifi-recovery-client wordlists prepare --catalog-id libreoffice-lt --case original,capitalize --transliteration both` starts preparation while recovery is idle; `wordlists task --watch` displays its result. The returned immutable ID is used by `submit --mode append --wordlist-id ID --mask '?d?d?d?d' --increment --increment-min 0 --increment-max 4`.
+
+The API owns `data-dir/wordlists`. For custom local imports stop the API and its workers before using the standalone helper there. Completed job references prevent deletion until those jobs are deleted. Only one library mutation runs at a time; no concurrent-import feature or wordlist upload is added. Library publication/reference changes use durable rename barriers. After interruption, completed versions and resumable downloads survive; the next locked open removes unpublished preparation/import/extraction staging.

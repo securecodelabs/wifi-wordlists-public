@@ -189,9 +189,9 @@ fn gpu_guide_cli_uses_actual_nested_files_and_explicit_executable_and_capture() 
     }));
     assert!(text.contains("capture file.hc22000"));
     assert!(text.contains(if cfg!(windows) {
-        "--resume $session"
+        "--resume-from $session"
     } else {
-        "--resume \"$session\""
+        "--resume-from \"$session\""
     }));
     assert!(text.contains("first-2-results.json"));
     assert!(!ready.join("first-2-results.json").exists());

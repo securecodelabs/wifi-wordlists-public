@@ -1,5 +1,7 @@
 # wifi-wordlists
 
+Version **0.8.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit
 Lithuanian spelling variants, and register reusable wordlist versions with counts,
@@ -26,6 +28,10 @@ cargo +1.93.0 clippy --locked --all-targets -- -D warnings
 On Linux, use the same commands and `./target/release/wifi-wordlists` as the executable.
 On Windows, prefer `wslc` for isolated Linux validation; use native tools for Windows.
 See [contributing](CONTRIBUTING.md) for all local checks.
+
+Releases include Windows/Linux archives with documentation and provenance. The
+same Linux executable and `catalog.toml` are also published separately with
+SHA-256 checksums for the deployment role; direct installs must supply both.
 
 ## Lithuanian wordlists
 
@@ -79,9 +85,10 @@ bounded streaming, resumable downloads and extraction limits. Original RockYou i
 about 140 MB extracted; RockYou2024 is about 156 GB. Neither is downloaded by tests.
 Allow space for archives, extracted data, preparation and registration staging.
 
-The recovery API/client integration, HTTP chunked uploads, remote library commands
-and GPU index consumption are planned separately. This executable provides the local
-operations and versioned JSON interface; it does not start an HTTP service.
+The v2 recovery API invokes this helper for server-side library operations and
+retains immutable versions for jobs. The engine consumes their sparse indexes.
+The client provides remote library commands; there are no wordlist uploads.
+This executable provides local operations and JSON; it does not start an HTTP service.
 
 ## Other operations
 

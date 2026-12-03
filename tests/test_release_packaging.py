@@ -59,6 +59,12 @@ class PackagingTests(unittest.TestCase):
                 digest, name = row.split('  ', 1)
                 self.assertEqual(digest, hashlib.sha256(archive.extractfile(name).read()).hexdigest())
         self.assertEqual(path.with_name(path.name + '.sha256').read_text().split()[0], hashlib.sha256(path.read_bytes()).hexdigest())
+        for name, expected in [('wifi-wordlists-linux-amd64', self.elf()),
+                               ('catalog.toml', (ROOT / 'catalog.toml').read_bytes())]:
+            asset = self.folder / 'dist' / name
+            self.assertEqual(asset.read_bytes(), expected)
+            self.assertEqual(asset.with_name(name + '.sha256').read_text().split()[0],
+                             hashlib.sha256(expected).hexdigest())
 
     def test_windows_archive_and_executable_name(self):
         self.package('windows-amd64', self.pe())

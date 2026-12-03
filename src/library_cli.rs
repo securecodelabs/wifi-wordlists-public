@@ -380,6 +380,7 @@ pub fn run(
     quiet: bool,
 ) -> Result<u8> {
     let control = Control::default();
+    control.watch_parent();
     let signal = control.cancel.clone();
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
     let catalog = catalog.clone();
