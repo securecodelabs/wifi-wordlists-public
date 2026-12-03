@@ -10,6 +10,9 @@ on:
         type: string
 permissions:
   contents: read
+env:
+  RUSTFLAGS: -C target-cpu=x86-64
+  CFLAGS_x86_64_unknown_linux_gnu: -march=x86-64 -mtune=generic
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -56,6 +59,7 @@ jobs:
           cargo +"$RUST_VERSION" build --release --locked
           binary=target/release/wifi-wordlists
           if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
+          if [ "$RUNNER_OS" = Linux ]; then bash scripts/check-linux-portability.sh "$binary"; fi
           python scripts/package-release.py --tag "$RELEASE_TAG" --platform "$PLATFORM" --binary "$binary"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1,6 +1,6 @@
 # wifi-wordlists
 
-Version **0.8.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+Version **0.8.1**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
 
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit
@@ -11,6 +11,11 @@ This public repository starts from a reviewed source snapshot with fresh history
 It contains no downloaded password collections, private captures or operational data.
 Original code is [Apache-2.0](LICENSE); dictionaries and dependencies retain their
 own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Linux 0.8.1 fixes an unguarded AVX instruction in the 0.8.0 release build.
+Use 0.8.1 on hosts with a restricted CPU feature set, including virtual machines.
+The release build pins Rust and native C code to baseline x86-64 and tests
+preparation under an emulated CPU without AVX before publishing.
 
 ## Build and test
 
