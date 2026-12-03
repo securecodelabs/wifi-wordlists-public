@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
 env:
-  # Bundled SQLite must not inherit a runner-specific C instruction-set baseline.
+  # Rust and bundled native code must share the portable x86-64 baseline.
+  RUSTFLAGS: -C target-cpu=x86-64
   CFLAGS_x86_64_unknown_linux_gnu: -march=x86-64 -mtune=generic
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
