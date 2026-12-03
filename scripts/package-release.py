@@ -13,6 +13,19 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
 
+def write_deployment_assets(output, binary):
+    """Publish the same Linux executable and catalog for direct service installs."""
+    for name, data in {
+        'wifi-wordlists-linux-amd64': binary,
+        'catalog.toml': (ROOT / 'catalog.toml').read_bytes(),
+    }.items():
+        path = output / name
+        with path.open('xb') as target:
+            target.write(data)
+        checksum = hashlib.sha256(data).hexdigest()
+        with path.with_name(name + '.sha256').open('x', encoding='ascii') as target:
+            target.write(f'{checksum}  {name}\n')
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tag',required=True)
@@ -71,6 +84,8 @@ def main():
                 archive.addfile(member,io.BytesIO(data))
     checksum=hashlib.sha256(output.read_bytes()).hexdigest()
     output.with_name(output.name+'.sha256').write_text(f'{checksum}  {output.name}\n',encoding='ascii')
+    if args.platform == 'linux-amd64':
+        write_deployment_assets(args.out, binary)
     print(output)
 
 if __name__=='__main__':main()

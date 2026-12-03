@@ -80,6 +80,17 @@ pub struct Control {
     pub completed_phases: Arc<Mutex<std::collections::VecDeque<Progress>>>,
 }
 impl Control {
+    /// The API guardian owns stdin. EOF requests the same cooperative stop as Ctrl+C.
+    pub fn watch_parent(&self) {
+        if std::env::var_os("WIFI_RECOVERY_PARENT_PIPE").is_some() {
+            let cancel = self.cancel.clone();
+            std::thread::spawn(move || {
+                use std::io::Read;
+                let _ = std::io::stdin().read(&mut [0_u8]);
+                cancel.store(true, Ordering::Relaxed);
+            });
+        }
+    }
     pub fn check(&self) -> Result<()> {
         ensure!(
             !self.cancel.load(Ordering::Relaxed),

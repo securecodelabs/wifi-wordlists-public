@@ -114,6 +114,7 @@ impl Library {
             .open(lock_path)?;
         file.try_lock_exclusive()
             .context("This library is already open in another wifi-wordlists process")?;
+        crate::cleanup::interrupted(&library.root)?;
         Ok((library, LibraryLock { _file: file }))
     }
     pub fn dir(&self, entry: &Wordlist) -> Result<PathBuf> {
@@ -374,7 +375,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
     serde_json::to_writer_pretty(&mut temp, value)?;
     temp.write_all(b"\n")?;
     temp.as_file().sync_all()?;
-    temp.persist(path).map_err(|e| e.error)?;
+    crate::durability::rename(temp.path(), path)?;
     Ok(())
 }
 

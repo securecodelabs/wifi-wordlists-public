@@ -3,7 +3,7 @@ use crate::{
     engine::Control,
     storage::{Library, open_regular, reject_link, write_json},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -111,6 +111,7 @@ pub fn register(
     library.check_space(initial.len())?;
     let root = versions_dir(library)?;
     fs::create_dir_all(&root)?;
+    crate::durability::directory(&library.root)?;
     let staging = tempfile::Builder::new()
         .prefix(".import-")
         .tempdir_in(&root)?;
@@ -185,7 +186,8 @@ pub fn register(
             "Existing version identity conflict"
         );
     } else {
-        fs::rename(staging.path(), destination)?;
+        crate::durability::directory(staging.path())?;
+        crate::durability::rename(staging.path(), &destination)?;
     }
     Ok(manifest)
 }
@@ -316,13 +318,17 @@ pub fn reference(library: &Library, id: &str, name: &str, retain: bool) -> Resul
         );
     }
     if retain {
-        fs::create_dir_all(dir)?;
+        fs::create_dir_all(&dir)?;
+        crate::durability::directory(dir.parent().context("Reference directory has no parent")?)?;
         write_json(
             &path,
             &serde_json::json!({"schema_version":2,"reference":name}),
         )?;
     } else if path.exists() {
-        fs::remove_file(path)?;
+        crate::durability::remove(
+            &path,
+            dir.parent().context("Reference directory has no parent")?,
+        )?;
     }
     Ok(())
 }
@@ -347,7 +353,7 @@ pub fn delete(library: &Library, id: &str) -> Result<()> {
         dir.starts_with(versions_dir(library)?),
         "Invalid managed deletion path"
     );
-    fs::remove_dir_all(dir)?;
+    crate::durability::remove(&dir, &versions_dir(library)?)?;
     Ok(())
 }
 

@@ -134,7 +134,7 @@ The manager exposes file paths; it does not launch recovery automatically. For a
 ```powershell
 $result = .\wifi-wordlists.exe paths --id probable-wpa-top204k --ready-files --json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $result.files.Count -ne 1) { throw 'Select one ready wordlist file first' }
-& ..\wifi-gpu-public\build\wifi-gpu.exe recover --hashes '.\capture.hc22000' --wordlist $result.files[0]
+& ..\wifi-gpu-public\build\wifi-gpu.exe recover --mode wordlist --hashes '.\capture.hc22000' --wordlist $result.files[0]
 ```
 
 Multi-file archives return all ready files. Choose the intended text wordlist; archive contents are preserved without automatic filtering or deduplication.
@@ -151,4 +151,5 @@ There is no environment variable that silently enables progress output.
 Catalog schema and ownership markers use version 2. Use fresh storage with this
 public tool; old markers are rejected rather than migrated. Local helper operations
 are synchronous and serialize through the library lock. Durable remote operation
-IDs, HTTP uploads and recovery submission by wordlist ID are planned API/client work.
+IDs and recovery submission by wordlist ID are provided by the matched v2
+API/client. There are no HTTP wordlist uploads. See [v2 integration](v2-release.md).

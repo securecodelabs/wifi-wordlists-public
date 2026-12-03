@@ -14,6 +14,7 @@
     "share/wifi-wordlists/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
     "share/wifi-wordlists/third_party/ispell-lt/COPYING": "third_party/ispell-lt/COPYING",
     "share/wifi-wordlists/third_party/zspell/LICENSE": "third_party/zspell/LICENSE",
-    "share/wifi-wordlists/third_party/zspell/PROVENANCE.md": "third_party/zspell/PROVENANCE.md"
+    "share/wifi-wordlists/third_party/zspell/PROVENANCE.md": "third_party/zspell/PROVENANCE.md",
+    "share/wifi-wordlists/docs/v2-release.md": "docs/v2-release.md"
   }
 }

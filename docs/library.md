@@ -55,8 +55,10 @@ The catalog's archive/ready directories are separate from immutable versions.
 Explicitly register extracted files to make them reusable versions. Deleting a
 catalog archive or ready directory does not delete registered copies. Registering
 needs temporary copy space, and preparation additionally needs deduplication space.
-Downloads and extraction use their catalog limits. Service-wide quotas and cleanup
-of abandoned HTTP uploads belong to the planned API integration.
+Downloads and extraction use their catalog limits. The v2 API enforces a
+per-version size limit and free-space reserve, serializes library mutations while
+recovery is idle, and reconciles task/job references after restart. It has no
+wordlist-upload endpoint; see [v2 integration](v2-release.md).
 
 For example, RockYou2024's archive (~43 GB), extracted source (~156 GB), and one
 copying import (~156 GB) can require about **355 GB** at peak, plus metadata and

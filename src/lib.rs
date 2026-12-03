@@ -1,7 +1,9 @@
 pub mod candidate_counts;
 pub mod catalog;
+mod cleanup;
 pub mod dictionary;
 mod download;
+mod durability;
 pub mod engine;
 pub mod gpu_guide;
 pub mod preparation;
