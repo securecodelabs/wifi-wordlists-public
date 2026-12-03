@@ -1,4 +1,4 @@
-# Coordinated v2 release â€” 2026-12-03
+# Coordinated v2 release — 2026-12-03
 
 Use this matched set for the v2 service and CLI:
 
@@ -28,7 +28,7 @@ through four digits, including leading zeros and the unchanged base word. These
 bounded repetitions are a wifi-gpu extension, **not Hashcat syntax**. Use explicit
 `--increment --increment-min 0 --increment-max 4` with `?d?d?d?d` when that
 notation is preferred; do not combine increment and repetition. Passwords are
-filtered after combination to 8â€“63 bytes. Raw positions and tested candidates
+filtered after combination to 8–63 bytes. Raw positions and tested candidates
 are reported separately.
 
 ```powershell
@@ -79,6 +79,7 @@ fails; data backups remain the operator's responsibility.
 ## Linux CPU compatibility correction
 
 The 0.8.0 published Linux helper could execute AVX during preparation on a CPU
-without AVX, causing SIGILL. Version 0.8.1 pins the native C build baseline and
-adds a no-AVX preparation test to CI and release packaging. Use deployment 0.1.1
-for the corrected immutable helper pins. Other component versions are unchanged.
+without AVX, causing SIGILL. Version 0.8.1 pins the Rust and native C build
+baseline and tests preparation without AVX in CI and release packaging. Use
+deployment 0.1.1 for the corrected immutable helper pins. Other executable
+versions and library formats are unchanged.

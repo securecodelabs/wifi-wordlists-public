@@ -14,8 +14,8 @@ own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Linux 0.8.1 fixes an unguarded AVX instruction in the 0.8.0 release build.
 Use 0.8.1 on hosts with a restricted CPU feature set, including virtual machines.
-The release build pins Rust and native C code to baseline x86-64 and tests preparation
-under an emulated CPU without AVX before publishing.
+The release build pins Rust and native C code to baseline x86-64 and tests
+preparation under an emulated CPU without AVX before publishing.
 
 ## Build and test
 

@@ -4,8 +4,8 @@
 
 Post-release testing on a virtual CPU without AVX reproduced a SIGILL during
 preparation. The same 0.8.0 Linux artifact fails the new QEMU Nehalem regression.
-The fix pins bundled native C code to baseline x86-64; CI and the exact release
-build must pass that preparation test before publication.
+The fix pins Rust and bundled native C code to baseline x86-64; CI and the exact
+release build must pass that preparation test before publication.
 
 ## v0.8.0: v2 integration
 
