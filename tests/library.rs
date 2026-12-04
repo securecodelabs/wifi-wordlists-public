@@ -13,6 +13,7 @@ fn options() -> Options {
         transliteration: "both".into(),
         max_word_bytes: None,
         max_output_bytes: 1024 * 1024,
+        substitutions: Vec::new(),
     }
 }
 

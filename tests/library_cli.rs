@@ -30,6 +30,51 @@ fn success(output: Output) -> Value {
     value
 }
 
+#[test]
+fn leet_cli_and_custom_mappings_share_identity_and_reject_mixing() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("words.txt");
+    let storage = temp.path().join("library");
+    fs::write(&source, "pomidoras\n").unwrap();
+    let base = [
+        "prepare",
+        "--file",
+        source.to_str().unwrap(),
+        "--license",
+        "Synthetic",
+        "--case",
+        "original",
+        "--transliteration",
+        "ascii",
+        "--json",
+    ];
+    let mut args = base.to_vec();
+    args.extend(["--leet", "--preview"]);
+    let preview = success(run(&storage, &args));
+    assert!(!storage.join("versions").exists());
+    assert_eq!(
+        preview["statistics"]["samples"],
+        serde_json::json!(["pomidoras", "p0m1d0r45"])
+    );
+    args.pop();
+    let preset = success(run(&storage, &args));
+    let mut custom = base.to_vec();
+    for mapping in wifi_wordlists::substitutions::LEET {
+        custom.extend(["--substitute", mapping]);
+    }
+    assert_eq!(
+        success(run(&storage, &custom))["manifest"]["id"],
+        preset["manifest"]["id"]
+    );
+    args.extend(["--substitute", "o=0"]);
+    assert_eq!(run(&storage, &args).status.code(), Some(2));
+    for invalid in ["o=00", "ą=a", "o=o"] {
+        let mut args = base.to_vec();
+        args.extend(["--substitute", invalid]);
+        assert!(!run(&storage, &args).status.success());
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn fifo_inputs_manifests_and_catalogs_fail_promptly_instead_of_blocking() {

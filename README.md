@@ -1,6 +1,6 @@
 # wifi-wordlists
 
-Version **0.8.1**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+Version **0.9.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
 
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit
@@ -58,8 +58,12 @@ The paired LibreOffice `.dic` and `.aff` files and license are pinned and verifi
 Preparation expands supported affixes, normalizes NFC, applies selected casing,
 transliterates only when requested, and deduplicates in stable order. Short words
 remain; the recovery engine decides whether a word combined with a mask is valid.
-Digits are generated during recovery, never stored as millions of suffix variants.
+Digit suffixes/prefixes are generated during recovery, never stored as millions of variants.
 See [preparation semantics and provenance](docs/preparation.md).
+
+Preparation also accepts `--leet` to retain originals plus one combined
+leetspeak variant, or repeated `--substitute 'o=0'` mappings. These options are
+mutually exclusive; the exact resolved mappings are recorded in the manifest.
 
 The initial Lithuanian expansion with all four case choices and both spellings
 measured **173.7 million entries / 2.99 GB**. This is the historical preparation-v2

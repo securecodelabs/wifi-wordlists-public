@@ -5,16 +5,27 @@ Use this matched set for the v2 service and CLI:
 | Project | Version |
 | --- | --- |
 | [wifi-gpu-public](https://github.com/securecodelabs/wifi-gpu-public/releases/tag/v0.18.0) | 0.18.0 |
-| [wifi-wordlists-public](https://github.com/securecodelabs/wifi-wordlists-public/releases/tag/v0.8.1) | 0.8.1 |
+| [wifi-wordlists-public](https://github.com/securecodelabs/wifi-wordlists-public/releases/tag/v0.9.0) | 0.9.0 |
 | [wifi-cap2hashcat-public](https://github.com/securecodelabs/wifi-cap2hashcat-public/releases/tag/v0.4.0) | 0.4.0 |
-| [wifi-recovery-api-public](https://github.com/securecodelabs/wifi-recovery-api-public/releases/tag/v0.2.0) | 0.2.0 |
-| [wifi-recovery-client-public](https://github.com/securecodelabs/wifi-recovery-client-public/releases/tag/v0.3.0) | 0.3.0 |
-| [wifi-recovery-deploy-public](https://github.com/securecodelabs/wifi-recovery-deploy-public/releases/tag/v0.1.1) | 0.1.1 |
+| [wifi-recovery-api-public](https://github.com/securecodelabs/wifi-recovery-api-public/releases/tag/v0.4.0) | 0.4.0 |
+| [wifi-recovery-client-public](https://github.com/securecodelabs/wifi-recovery-client-public/releases/tag/v0.5.0) | 0.5.0 |
+| [wifi-recovery-deploy-public](https://github.com/securecodelabs/wifi-recovery-deploy-public/releases/tag/v0.3.0) | 0.3.0 |
 
 The engine, API and client use protocol/checkpoint v2. The helper's catalog,
 library and preparation formats have their own versions. Old command aliases,
-v1 HTTP routes, v1 checkpoints and v1 job storage are not supported. Start the
+v1 HTTP routes, v1 checkpoints and v1 job storage are not supported. For a first v1-to-v2 transition, start the
 API with fresh storage; keep old data separately for historical results or rollback.
+
+## Dictionary substitutions
+
+Helper 0.9.0, API 0.4.0 and client 0.5.0 add explicit `--leet` or repeated
+`--substitute FROM=TO` preparation options. Originals are retained alongside
+one combined substituted variant; mappings are simultaneous and case-sensitive.
+The preset maps A/a=4, E/e=3, I/i=1, O/o=0, S/s=5 and T/t=7. It cannot be
+combined with custom mappings. Prepared versions record the resolved mappings.
+Preparation without substitutions preserves existing wordlist IDs. Existing
+v2 storage is retained; no data migration or re-preparation is required.
+Use the matched helper/API/client versions above for this feature.
 
 ## Explicit searches
 
