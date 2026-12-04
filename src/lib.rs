@@ -8,6 +8,7 @@ pub mod engine;
 pub mod gpu_guide;
 pub mod preparation;
 pub mod storage;
+pub mod substitutions;
 pub mod ui;
 mod unpack;
 pub mod versions;

@@ -26,7 +26,7 @@ Per-entry staging has explicit implementation limits: 1,000,000 distinct raw for
 the operation without registering partial output. These limits are separate from
 `--max-output-bytes`, which applies to the transformed, deduplicated output.
 Cancellation is checked before every rule evaluation and staging insertion.
-Generated digit combinations are outside preparation.
+Generated digit suffix/prefix combinations are outside preparation.
 
 Manifests record `preparation_version: 3`, enumeration
 `source-entry-then-lexical-form-v2` and expander `zspell-0.5.5+wifi2`. The corrected
@@ -38,6 +38,40 @@ and lowercases the remainder. `both` emits the requested Unicode form before its
 ASCII counterpart. Lithuanian mappings are ą/a, č/c, ę/e, ė/e, į/i, š/s, ų/u, ū/u,
 ž/z, preserving case. Other non-ASCII characters cause that ASCII variant to be
 counted as unmapped and skipped; `both` retains the Unicode variant.
+
+## Optional substitutions
+
+`--leet` keeps each prepared word and adds one combined variant using
+`a/A=4`, `e/E=3`, `i/I=1`, `o/O=0`, `s/S=5`, `t/T=7`.
+For example, `pomidoras` also produces `p0m1d0r45`. Casing and requested
+transliteration happen first; every occurrence of the selected letters is replaced.
+Subsets of mappings and individual-character combinations are not generated.
+
+Alternatively, repeat `--substitute 'o=0' --substitute 'a=4'` for explicit,
+case-sensitive mappings; this produces `pomidoras` and `p0mid0r4s`. Each mapping
+is exactly three ASCII bytes: a letter, `=`, and one printable ASCII character
+(including space). Quote punctuation/space targets, e.g. `--substitute 's=$'`
+or `--substitute 'a= '`. `o=0` leaves `O` unchanged; specify `O=0` separately.
+Duplicate source letters, identity mappings, malformed entries and more than
+52 mappings fail. `--leet` and `--substitute` cannot be combined.
+
+All substitutions inspect the original word, so `a=b` and `b=8` turn `ab` into
+`b8`, without cascading. Originals are emitted before changed variants and the
+existing global deduplication retains the first occurrence. Unique output grows
+by at most a factor of two for the same selected case/transliteration options;
+scratch storage and registration copies require additional disk space.
+
+The manifest records the sorted resolved `options.substitutions`, including
+the expansion of `--leet`. Equivalent custom mappings and the preset have the
+same immutable ID. Empty substitutions are omitted, preserving existing output,
+provenance and IDs. Preparation version 3 and library schema 2 remain unchanged.
+Existing `--preview`, output bounds and cancellation apply to the added variants.
+
+```powershell
+& $words prepare --id libreoffice-lt --case original,capitalize --transliteration both --leet --json
+```
+
+## Word lengths
 
 Short words are retained. `--max-word-bytes` is an optional base-word byte limit;
 it is not a combined password limit. The default output cap is 256 GiB and can be

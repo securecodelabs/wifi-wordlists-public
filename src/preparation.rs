@@ -2,6 +2,7 @@
 use crate::{
     engine::Control,
     storage::{Library, open_regular},
+    substitutions::{self, Mapping},
     versions,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -21,6 +22,8 @@ pub struct Options {
     pub transliteration: String,
     pub max_word_bytes: Option<usize>,
     pub max_output_bytes: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub substitutions: Vec<String>,
 }
 
 impl Options {
@@ -97,9 +100,23 @@ struct Writer<'a> {
     database: Connection,
     output: BufWriter<File>,
     stats: Statistics,
+    substitutions: Option<Mapping>,
 }
 
 impl Writer<'_> {
+    fn variants(&mut self, word: &str) -> Result<()> {
+        self.emit(word)?;
+        if let Some(variant) = self
+            .substitutions
+            .as_ref()
+            .and_then(|map| map.variant(word))
+        {
+            self.control.check()?;
+            self.emit(&variant)?;
+        }
+        Ok(())
+    }
+
     fn emit(&mut self, word: &str) -> Result<()> {
         if word.is_empty() {
             self.stats.empty += 1;
@@ -166,11 +183,11 @@ impl Writer<'_> {
             };
             let cased: String = cased.nfc().collect();
             if self.options.transliteration != "ascii" {
-                self.emit(&cased)?;
+                self.variants(&cased)?;
             }
             if self.options.transliteration != "original" {
                 if let Some(value) = ascii(&cased) {
-                    self.emit(&value)?;
+                    self.variants(&value)?;
                 } else {
                     self.stats.unmapped_ascii += 1;
                 }
@@ -402,6 +419,8 @@ pub fn prepare(
     control: &Control,
 ) -> Result<Prepared> {
     options.validate()?;
+    let mut options = options.clone();
+    options.substitutions = substitutions::resolve(false, &options.substitutions)?;
     crate::storage::reject_link(source)?;
     library.check_space(0)?;
     let source_hash = versions::file_hash(source, control)?;
@@ -411,12 +430,14 @@ pub fn prepare(
     let database = Connection::open(temporary.path().join("deduplicate.sqlite"))?;
     database.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA temp_store=FILE; PRAGMA cache_size=-8192; CREATE TABLE seen(word TEXT PRIMARY KEY) WITHOUT ROWID; BEGIN IMMEDIATE;")?;
     let mut writer = Writer {
-        options,
+        options: &options,
         control,
         library,
         database,
         output: BufWriter::new(File::create(temporary.path().join("words.txt"))?),
         stats: Statistics::default(),
+        substitutions: (!options.substitutions.is_empty())
+            .then(|| Mapping::new(&options.substitutions)),
     };
     control.phase("Prepare dictionary forms", 0, None);
     let affix_hash = if let Some(affix) = affix {

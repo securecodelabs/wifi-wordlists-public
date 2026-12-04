@@ -10,7 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 use wifi_wordlists::{
-    catalog::Catalog, dictionary, engine::Control, preparation, storage::Library, versions,
+    catalog::Catalog, dictionary, engine::Control, preparation, storage::Library, substitutions,
+    versions,
 };
 
 const MAX_BYTES: u64 = 256 * 1024 * 1024 * 1024;
@@ -30,6 +31,12 @@ pub struct PrepareArgs {
     case: Vec<String>,
     #[arg(long, value_parser=["original","ascii","both"], required=true)]
     transliteration: String,
+    /// Keep originals and add one leet variant: a/A=4, e/E=3, i/I=1, o/O=0, s/S=5, t/T=7.
+    #[arg(long, conflicts_with = "substitute")]
+    leet: bool,
+    /// Repeatable, case-sensitive ASCII letter=character; all replacements apply together.
+    #[arg(long, action = clap::ArgAction::Append)]
+    substitute: Vec<String>,
     /// Optional maximum BASE WORD bytes. No minimum or final-password filter.
     #[arg(long)]
     max_word_bytes: Option<usize>,
@@ -251,6 +258,7 @@ fn prepare(
         transliteration: args.transliteration,
         max_word_bytes: args.max_word_bytes,
         max_output_bytes: args.max_output_bytes,
+        substitutions: substitutions::resolve(args.leet, &args.substitute)?,
     };
     options.validate()?;
     if let (Some(output), Some(manifest)) = (&args.output, &args.manifest) {
