@@ -26,18 +26,19 @@ pub struct PrepareArgs {
     file: Option<PathBuf>,
     #[arg(long, requires = "file")]
     affix: Option<PathBuf>,
-    /// Ordered, explicit selection: original,lower,capitalize,upper.
-    #[arg(long, value_delimiter = ',', required = true)]
+    /// Ordered case choices, comma-separated or repeated; no duplicates. Capitalize uppercases the first character and lowercases the rest.
+    #[arg(long, value_delimiter = ',', required = true, value_parser=["original","lower","capitalize","upper"])]
     case: Vec<String>,
+    /// After casing: original keeps native spelling; ascii maps Lithuanian letters (skipping unmapped non-ASCII); both keeps both.
     #[arg(long, value_parser=["original","ascii","both"], required=true)]
     transliteration: String,
-    /// Keep originals and add one leet variant: a/A=4, e/E=3, i/I=1, o/O=0, s/S=5, t/T=7.
+    /// Keep plain forms after casing/transliteration and add one combined leet variant: a/A=4, e/E=3, i/I=1, o/O=0, s/S=5, t/T=7.
     #[arg(long, conflicts_with = "substitute")]
     leet: bool,
     /// Repeatable, case-sensitive ASCII letter=character; all replacements apply together.
     #[arg(long, action = clap::ArgAction::Append)]
     substitute: Vec<String>,
-    /// Optional maximum BASE WORD bytes. No minimum or final-password filter.
+    /// Positive UTF-8 byte cap on transformed words; omitted means no cap. No minimum or final-password filter.
     #[arg(long)]
     max_word_bytes: Option<usize>,
     #[arg(long, default_value_t=MAX_BYTES)]
@@ -401,17 +402,18 @@ pub fn run(
     while !worker.is_finished() {
         thread::sleep(Duration::from_millis(50));
         if last.elapsed() >= Duration::from_millis(500) {
-            let p = control.progress.lock().unwrap_or_else(|e| e.into_inner());
+            let p = control
+                .progress
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
             let unit = if p.phase == "Prepare dictionary forms" {
                 "forms"
             } else {
                 "bytes"
             };
             if progress {
-                eprintln!(
-                    "{}",
-                    json!({"schema_version":2,"type":"progress","phase":p.phase,"done":p.done,"total":p.total,"unit":unit})
-                );
+                eprintln!("{}", progress_json(&p, unit));
             } else if !json_output && !quiet {
                 eprintln!("{}: {} {unit}", p.phase, p.done);
             }
@@ -438,9 +440,34 @@ pub fn run(
     Ok(0)
 }
 
+fn progress_json(p: &wifi_wordlists::engine::Progress, unit: &str) -> Value {
+    let mut value = json!({"schema_version":2,"type":"progress","phase":p.phase,"done":p.done,"total":p.total,"unit":unit});
+    if let Some(entries) = p.entries {
+        value["entries"] = json!(entries);
+    }
+    value
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dictionary_progress_is_optional_and_cleared_between_phases() {
+        let control = Control::default();
+        control.phase("Prepare dictionary forms", 0, None);
+        control.entries(2, 5);
+        control.update(19);
+        let snapshot = control.progress.lock().unwrap().clone();
+        assert!(control.progress.try_lock().is_ok());
+        let value = progress_json(&snapshot, "forms");
+        assert_eq!(value["entries"], json!({"done":2,"total":5}));
+        assert_eq!(value["done"], 19);
+        assert_eq!(value["total"], Value::Null);
+        control.phase("Finalize preparation", 0, None);
+        let snapshot = control.progress.lock().unwrap().clone();
+        assert!(progress_json(&snapshot, "bytes").get("entries").is_none());
+    }
 
     #[test]
     fn cancelled_export_copy_preserves_existing_destination_and_removes_staging() {

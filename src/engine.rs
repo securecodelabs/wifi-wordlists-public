@@ -49,6 +49,13 @@ pub struct Progress {
     pub files_done: usize,
     pub files_total: Option<usize>,
     pub last_changed: Instant,
+    pub entries: Option<EntryProgress>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct EntryProgress {
+    pub done: u64,
+    pub total: u64,
 }
 impl Default for Progress {
     fn default() -> Self {
@@ -63,6 +70,7 @@ impl Default for Progress {
             files_done: 0,
             files_total: None,
             last_changed: Instant::now(),
+            entries: None,
         }
     }
 }
@@ -120,6 +128,7 @@ impl Control {
             files_done: 0,
             files_total: None,
             last_changed: Instant::now(),
+            entries: None,
             started: Instant::now(),
         };
     }
@@ -129,6 +138,15 @@ impl Control {
             progress.last_changed = Instant::now();
         }
         progress.done = done;
+    }
+
+    pub fn entries(&self, done: u64, total: u64) {
+        let mut progress = self.progress.lock().unwrap_or_else(|p| p.into_inner());
+        let entries = Some(EntryProgress { done, total });
+        if progress.entries != entries {
+            progress.last_changed = Instant::now();
+            progress.entries = entries;
+        }
     }
 }
 

@@ -364,6 +364,7 @@ fn expand(source: &Path, aff: &str, scratch: &Path, writer: &mut Writer<'_>) -> 
         .trim()
         .parse()
         .context("Invalid dictionary entry count")?;
+    writer.control.entries(0, expected);
     let forms_file = tempfile::NamedTempFile::new_in(scratch)?;
     let forms = Connection::open(forms_file.path())?;
     forms.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA temp_store=FILE; PRAGMA cache_size=-8192; CREATE TABLE forms(word TEXT PRIMARY KEY) WITHOUT ROWID; BEGIN IMMEDIATE;")?;
@@ -401,6 +402,7 @@ fn expand(source: &Path, aff: &str, scratch: &Path, writer: &mut Writer<'_>) -> 
             writer.word(&row?)?;
         }
         entries += 1;
+        writer.control.entries(entries, expected);
     }
     forms.execute_batch("COMMIT;")?;
     ensure!(
@@ -469,6 +471,7 @@ pub fn prepare(
         None
     };
     control.check()?;
+    control.phase("Finalize preparation", 0, None);
     ensure!(
         versions::file_hash(source, control)? == source_hash,
         "Preparation source changed"

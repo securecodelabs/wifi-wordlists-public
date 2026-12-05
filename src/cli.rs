@@ -31,7 +31,7 @@ pub struct Args {
     /// Override storage for this invocation; relative paths use the current directory.
     #[arg(long, global = true)]
     storage_dir: Option<PathBuf>,
-    /// Write one JSON result to stdout; progress is disabled.
+    /// Write one JSON result to stdout; ordinary progress is disabled unless --progress-json is selected.
     #[arg(long, global = true)]
     pub json: bool,
     /// Emit bounded JSON progress events to stderr; stdout remains one JSON result.

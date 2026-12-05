@@ -33,7 +33,9 @@ Manifests record `preparation_version: 3`, enumeration
 semantics create new version IDs; previously registered versions are not modified.
 
 The pipeline is expansion, NFC normalization, selected casing in argument order,
-then transliteration and deduplication. `capitalize` uppercases the first character
+then transliteration, optional combined substitutions, filtering and deduplication.
+Case choices can be comma-separated or repeated and must be unique.
+`capitalize` uppercases the first character
 and lowercases the remainder. `both` emits the requested Unicode form before its
 ASCII counterpart. Lithuanian mappings are ą/a, č/c, ę/e, ė/e, į/i, š/s, ų/u, ū/u,
 ž/z, preserving case. Other non-ASCII characters cause that ASCII variant to be
@@ -73,7 +75,8 @@ Existing `--preview`, output bounds and cancellation apply to the added variants
 
 ## Word lengths
 
-Short words are retained. `--max-word-bytes` is an optional base-word byte limit;
+Short words are retained. `--max-word-bytes` is an optional positive UTF-8 byte limit
+on transformed words (zero is invalid; omission means no word-length cap);
 it is not a combined password limit. The default output cap is 256 GiB and can be
 set explicitly with `--max-output-bytes`. UTF-16 and malformed UTF-8 are rejected.
 NUL/embedded line separators are rejected rather than silently removed. Only one
@@ -114,6 +117,22 @@ ordering or exact counts of the corrected version 3 generator. See
 [validation evidence](validation.md). This generated list is not bundled in Git.
 
 ## Use through recovery v2
+
+Preparation progress reports completed dictionary entries as a percentage and
+expanded forms separately. Entry costs vary; this is not a time estimate or a
+count of unique output words. Casing, transliteration and substitutions are
+included in each entry's completion. Saving has its own byte percentage;
+post-generation checks and publication are labelled as finalization. Only the
+completed task confirms success. The final manifest provides unique words and size.
+
+The helper's schema-2 JSON progress includes optional `entries: {done,total}` during
+dictionary generation, alongside unchanged form counters. Plain lists have no
+entry percentage. `--json --progress-json` writes progress to stderr and the result
+to stdout; `--json` alone suppresses progress. Local Ctrl+C cancels preparation.
+Client watch Ctrl+C only detaches. Use client `--details` for mappings and full
+operation options, or `--json` for complete snapshots. A quieter long watch is
+`wifi-recovery-client --poll-interval 30 wordlists task --watch`; completion
+detection is correspondingly delayed. The default polling interval is 2 seconds.
 
 The recovery API invokes this same executable and catalog. `wifi-recovery-client wordlists prepare --catalog-id libreoffice-lt --case original,capitalize --transliteration both` starts preparation while recovery is idle; `wordlists task --watch` displays its result. The returned immutable ID is used by `submit --mode append --wordlist-id ID --mask '?d?d?d?d' --increment --increment-min 0 --increment-max 4`.
 

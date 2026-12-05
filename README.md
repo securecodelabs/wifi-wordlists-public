@@ -1,6 +1,6 @@
 # wifi-wordlists
 
-Version **0.9.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+Version **0.10.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
 
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit

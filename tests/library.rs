@@ -73,17 +73,21 @@ fn affix_expansion_and_unsupported_rules_are_explicit() {
         transliteration: "original".into(),
         ..options()
     };
-    let prepared = preparation::prepare(
-        &library,
-        &source,
-        Some(&aff),
-        &opts,
-        json!({}),
-        &Control::default(),
-    )
-    .unwrap();
+    let control = Control::default();
+    let prepared =
+        preparation::prepare(&library, &source, Some(&aff), &opts, json!({}), &control).unwrap();
     let text = fs::read_to_string(prepared.temporary.path().join("words.txt")).unwrap();
     assert_eq!(text, "namai\nnamas\nnenamai\nnenamas\nžodis\n");
+    let phases = control.completed_phases.lock().unwrap();
+    let generation = phases
+        .iter()
+        .find(|p| p.phase == "Prepare dictionary forms")
+        .unwrap();
+    assert_eq!(generation.done, 5);
+    assert_eq!(generation.entries.unwrap().done, 2);
+    assert_eq!(generation.entries.unwrap().total, 2);
+    assert!(control.progress.lock().unwrap().entries.is_none());
+    drop(phases);
     fs::write(&aff, "SET UTF-8\nCOMPOUNDFLAG X\n").unwrap();
     assert!(
         preparation::prepare(
@@ -153,6 +157,49 @@ fn registration_is_idempotent_indexed_and_reference_protected() {
     versions::reference(&library, &manifest.id, "job-two", false).unwrap();
     versions::delete(&library, &manifest.id).unwrap();
     assert!(source.exists());
+}
+
+#[test]
+fn dictionary_header_errors_and_empty_totals_do_not_become_completed_entries() {
+    let temp = tempfile::tempdir().unwrap();
+    let (library, _lock) = Library::open(&temp.path().join("library")).unwrap();
+    let source = temp.path().join("test.dic");
+    let affix = temp.path().join("test.aff");
+    fs::write(&affix, "SET UTF-8\n").unwrap();
+    for text in ["", "not-a-count\n", "2\none\n", "0\none\n"] {
+        fs::write(&source, text).unwrap();
+        assert!(
+            preparation::prepare(
+                &library,
+                &source,
+                Some(&affix),
+                &options(),
+                json!({}),
+                &Control::default()
+            )
+            .is_err()
+        );
+    }
+    fs::write(&source, "0\n").unwrap();
+    let control = Control::default();
+    let prepared = preparation::prepare(
+        &library,
+        &source,
+        Some(&affix),
+        &options(),
+        json!({}),
+        &control,
+    )
+    .unwrap();
+    assert_eq!(prepared.statistics.words, 0);
+    let phases = control.completed_phases.lock().unwrap();
+    let entries = phases
+        .iter()
+        .find(|p| p.phase == "Prepare dictionary forms")
+        .unwrap()
+        .entries
+        .unwrap();
+    assert_eq!((entries.done, entries.total), (0, 0));
 }
 
 #[test]
