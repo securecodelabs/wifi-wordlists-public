@@ -5,16 +5,26 @@ Use this matched set for the v2 service and CLI:
 | Project | Version |
 | --- | --- |
 | [wifi-gpu-public](https://github.com/securecodelabs/wifi-gpu-public/releases/tag/v0.18.0) | 0.18.0 |
-| [wifi-wordlists-public](https://github.com/securecodelabs/wifi-wordlists-public/releases/tag/v0.9.0) | 0.9.0 |
+| [wifi-wordlists-public](https://github.com/securecodelabs/wifi-wordlists-public/releases/tag/v0.10.0) | 0.10.0 |
 | [wifi-cap2hashcat-public](https://github.com/securecodelabs/wifi-cap2hashcat-public/releases/tag/v0.4.0) | 0.4.0 |
-| [wifi-recovery-api-public](https://github.com/securecodelabs/wifi-recovery-api-public/releases/tag/v0.4.0) | 0.4.0 |
-| [wifi-recovery-client-public](https://github.com/securecodelabs/wifi-recovery-client-public/releases/tag/v0.5.0) | 0.5.0 |
-| [wifi-recovery-deploy-public](https://github.com/securecodelabs/wifi-recovery-deploy-public/releases/tag/v0.3.0) | 0.3.0 |
+| [wifi-recovery-api-public](https://github.com/securecodelabs/wifi-recovery-api-public/releases/tag/v0.4.1) | 0.4.1 |
+| [wifi-recovery-client-public](https://github.com/securecodelabs/wifi-recovery-client-public/releases/tag/v0.6.0) | 0.6.0 |
+| [wifi-recovery-deploy-public](https://github.com/securecodelabs/wifi-recovery-deploy-public/releases/tag/v0.3.1) | 0.3.1 |
 
 The engine, API and client use protocol/checkpoint v2. The helper's catalog,
 library and preparation formats have their own versions. Old command aliases,
 v1 HTTP routes, v1 checkpoints and v1 job storage are not supported. For a first v1-to-v2 transition, start the
 API with fresh storage; keep old data separately for historical results or rollback.
+
+## Preparation progress
+
+Helper 0.10.0, client 0.6.0 and API 0.4.1 provide compact preparation reports:
+completed-entry percentage, form counts, elapsed time, separate saving progress
+and a final manifest summary. Options and task identity appear once during watch;
+`--details` and `--json` retain diagnostic and machine output. The client catalog
+filter is now `--catalog-id`; `wordlists catalog --id` is rejected. Duplicate case
+choices and zero maximum word bytes fail before creating an API task.
+Generated word bytes, immutable IDs and stored v2 data are unchanged.
 
 ## Dictionary substitutions
 
