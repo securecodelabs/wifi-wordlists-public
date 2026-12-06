@@ -1,6 +1,10 @@
 # wifi-wordlists
 
-Version **0.10.1**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+Version **0.10.2**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+
+Version **0.10.2** prevents concurrent exports from mixing words and manifests,
+including exports from separate library directories. Contending commands fail
+with `Output is busy`; retry after the current writer finishes.
 
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit
@@ -57,6 +61,7 @@ Preparation returns an immutable ID, managed text-file path, manifest and statis
 Use `--preview` to compute exact counts and samples without registering a version.
 Optional `--output lt-variants.txt --manifest lt-variants.json` exports both files.
 Existing exports require explicit `--overwrite`.
+Concurrent exports to either destination fail with `Output is busy`, including exports from separate library directories. Both destinations stay locked through publication. Small `.wifi-output-locks` directories remain beside exports; leave them in place while commands may run. Locks release automatically on process exit or a crash. The two-file publication is still subject to I/O errors or power loss; check the command's exit status.
 
 The paired LibreOffice `.dic` and `.aff` files and license are pinned and verified.
 Preparation expands supported affixes, normalizes NFC, applies selected casing,

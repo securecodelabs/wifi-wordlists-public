@@ -231,6 +231,8 @@ fn export_pair(
     control: &Control,
 ) -> Result<()> {
     let (output, manifest) = export_destinations(library, output, manifest, overwrite)?;
+    let _locks = crate::output_lock::OutputLocks::acquire([output.as_path(), manifest.as_path()])?;
+    export_destinations(library, &output, &manifest, overwrite)?;
     let words = fs::File::open(source.join("words.txt"))?;
     let size = words.metadata()?.len();
     control.phase("Export wordlist", 0, Some(size));
