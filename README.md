@@ -1,6 +1,6 @@
 # wifi-wordlists
 
-Version **0.10.0**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
+Version **0.10.1**. See the [matched v2 releases, examples and upgrade procedure](docs/v2-release.md).
 
 A Windows and Linux wordlist manager with a terminal menu and a scriptable CLI.
 Download catalog sources with resume, verify and unpack archives, prepare explicit
@@ -37,6 +37,10 @@ See [contributing](CONTRIBUTING.md) for all local checks.
 Releases include Windows/Linux archives with documentation and provenance. The
 same Linux executable and `catalog.toml` are also published separately with
 SHA-256 checksums for the deployment role; direct installs must supply both.
+
+Version 0.10.1 fixes missing download/unpack counters in API client reports.
+All schema-2 progress uses `done`, `total`, and `unit`; byte-specific counter
+aliases are removed. Rate, timing, file and resume metadata are retained.
 
 ## Lithuanian wordlists
 

@@ -881,7 +881,7 @@ fn emit_progress_snapshot(p: &engine::Progress) {
     eprintln!(
         "{}",
         json!({"type":"progress", "schema_version":2,
-        "phase":p.phase, "bytes_done":p.done, "bytes_total":p.total,
+        "phase":p.phase, "done":p.done, "total":p.total, "unit":"bytes",
         "total_estimated":p.total_estimated, "bytes_per_second":p.rate(),
         "elapsed_seconds":p.started.elapsed().as_secs_f64(), "idle_seconds":p.last_changed.elapsed().as_secs_f64(), "resumed_bytes":p.initial,
         "current_file":p.current_file.as_deref().map(|s|s.chars().take(512).collect::<String>()),

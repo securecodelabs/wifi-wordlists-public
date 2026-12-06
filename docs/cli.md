@@ -144,8 +144,12 @@ Multi-file archives return all ready files. Choose the intended text wordlist; a
 See [preparation](preparation.md) for `prepare` and [library](library.md) for
 `library import|list|info|verify|sample|retain|release|delete`. These use schema 2.
 Use `--json --progress-json` for progress on stderr and one final result on stdout.
-New library/preparation progress uses `phase`, `done`, `total`, and `unit` (`forms`
-or `bytes`); catalog download/extraction events retain explicit byte counters.
+All schema-2 progress uses `phase`, `done`, `total`, and `unit`: `forms` for
+dictionary expansion and `bytes` for catalog download/extraction and other byte
+phases. Counters are numbers; an unknown `total` is `null`. Catalog events also
+retain rate, timing, file and resume metadata; `total_estimated` identifies an
+estimated extraction total. Byte phases use `done`/`total`, without
+`bytes_done`/`bytes_total` aliases.
 There is no environment variable that silently enables progress output.
 
 Catalog schema and ownership markers use version 2. Use fresh storage with this

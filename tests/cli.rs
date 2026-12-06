@@ -428,9 +428,14 @@ fn machine_progress_preserves_single_stdout_result_and_reports_short_phases() {
         );
     }
     for event in &events {
+        assert_eq!(event["schema_version"], 2);
         assert_eq!(event["type"], "progress");
         assert!(event["bytes_per_second"].as_f64().unwrap().is_finite());
-        assert!(event["bytes_done"].as_u64().is_some());
+        assert!(event["done"].as_u64().is_some());
+        assert!(event["total"].is_null() || event["total"].as_u64().is_some());
+        assert_eq!(event["unit"], "bytes");
+        assert!(event.get("bytes_done").is_none());
+        assert!(event.get("bytes_total").is_none());
     }
     let unpacked = events
         .iter()
@@ -439,7 +444,7 @@ fn machine_progress_preserves_single_stdout_result_and_reports_short_phases() {
         .unwrap();
     assert_eq!(unpacked["files_done"], 1);
     assert_eq!(unpacked["total_estimated"], false);
-    assert_eq!(unpacked["bytes_done"], unpacked["bytes_total"]);
+    assert_eq!(unpacked["done"], unpacked["total"]);
 }
 
 #[test]
