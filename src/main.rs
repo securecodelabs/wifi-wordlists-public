@@ -1,5 +1,6 @@
 mod cli;
 mod library_cli;
+mod output_lock;
 
 use clap::Parser;
 use std::process::ExitCode;
