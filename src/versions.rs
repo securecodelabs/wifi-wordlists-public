@@ -32,7 +32,7 @@ pub struct Manifest {
 }
 
 fn digest(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+    hex::encode(Sha256::digest(data))
 }
 
 fn versions_dir(library: &Library) -> Result<PathBuf> {
@@ -174,8 +174,8 @@ pub fn register(
     index.get_ref().sync_all()?;
     drop(output);
     drop(index);
-    manifest.sha256 = format!("{:x}", content_hash.finalize());
-    manifest.index_sha256 = format!("{:x}", index_hash.finalize());
+    manifest.sha256 = hex::encode(content_hash.finalize());
+    manifest.index_sha256 = hex::encode(index_hash.finalize());
     manifest.id = digest(&serde_json::to_vec(&manifest)?);
     write_json(&staging.path().join("manifest.json"), &manifest)?;
     let destination = directory(library, &manifest.id)?;
@@ -246,7 +246,7 @@ pub fn file_hash(path: &Path, control: &Control) -> Result<String> {
         }
         hash.update(&buffer[..count]);
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hex::encode(hash.finalize()))
 }
 
 pub fn verify(library: &Library, id: &str, control: &Control) -> Result<Manifest> {

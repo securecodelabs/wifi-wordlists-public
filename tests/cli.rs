@@ -814,13 +814,13 @@ fn dictionary_skip_existing_completes_paired_sources_then_works_offline() {
     let license = b"Synthetic fixture license\n";
     let entry = &mut catalog.wordlists[0];
     entry.url = Some(format!("{base}/primary-must-not-be-downloaded"));
-    entry.sha256 = Some(format!("{:x}", Sha256::digest(dic)));
+    entry.sha256 = Some(hex::encode(Sha256::digest(dic)));
     entry.dictionary = Some(DictionarySource {
         revision: "0".repeat(40),
         aff_url: format!("{base}/aff"),
-        aff_sha256: format!("{:x}", Sha256::digest(aff)),
+        aff_sha256: hex::encode(Sha256::digest(aff)),
         license_url: format!("{base}/license"),
-        license_sha256: format!("{:x}", Sha256::digest(license)),
+        license_sha256: hex::encode(Sha256::digest(license)),
     });
     fs::write(&config, toml::to_string(&catalog).unwrap()).unwrap();
     let source = temp.path().join("input.dic");

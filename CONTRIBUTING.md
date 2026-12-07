@@ -28,3 +28,8 @@ private working-tree edits. Review every outgoing commit before publication.
 
 Source publication does not create a release. Tags and release workflows require
 an explicit release request and passing builds, tests, security/license checks.
+After local validation and merging the reviewed changes, push a version tag
+matching the package version. The tag starts the Release workflow, which checks,
+builds, packages and publishes the release. Let GitHub Actions publish; do not
+create the same release locally. Verify the published artifacts before deployment.
+Published assets are immutable.
