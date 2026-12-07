@@ -6,6 +6,8 @@ Use synthetic fixtures and run relevant local checks before opening a pull reque
 cargo +1.93.0 fmt --all -- --check
 cargo +1.93.0 clippy --locked --all-targets -- -D warnings
 cargo +1.93.0 test --locked --all-targets
+cargo fetch --locked
+python scripts/dependency-licenses.py --check
 python -m unittest discover -s tests -p test_release_packaging.py -v
 python scripts/ci_security.py
 ```
@@ -33,3 +35,9 @@ matching the package version. The tag starts the Release workflow, which checks,
 builds, packages and publishes the release. Let GitHub Actions publish; do not
 create the same release locally. Verify the published artifacts before deployment.
 Published assets are immutable.
+
+CI checks out the event commit SHA. Releases resolve the version tag once and
+pass that SHA to every check and build, then recheck the tag before publication.
+A moved tag fails the release instead of mixing source revisions.
+Both named platform artifacts and their checksums must be present before
+publication; retry all builds if an earlier artifact has expired.

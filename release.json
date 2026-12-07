@@ -12,6 +12,7 @@
     "share/wifi-wordlists/LICENSE": "LICENSE",
     "share/wifi-wordlists/NOTICE": "NOTICE",
     "share/wifi-wordlists/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+    "share/wifi-wordlists/third_party/rust/CRATE_LICENSES.txt": "third_party/rust/CRATE_LICENSES.txt",
     "share/wifi-wordlists/third_party/ispell-lt/COPYING": "third_party/ispell-lt/COPYING",
     "share/wifi-wordlists/third_party/zspell/LICENSE": "third_party/zspell/LICENSE",
     "share/wifi-wordlists/third_party/zspell/PROVENANCE.md": "third_party/zspell/PROVENANCE.md",

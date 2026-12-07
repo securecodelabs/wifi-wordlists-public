@@ -1,5 +1,6 @@
 """Validate distributable format, architecture guards and provenance without compiling."""
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -8,9 +9,13 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location('package_release', ROOT / 'scripts/package-release.py')
+PACKAGER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PACKAGER)
 
 
 class PackagingTests(unittest.TestCase):
@@ -52,6 +57,8 @@ class PackagingTests(unittest.TestCase):
         path = next((self.folder / 'dist').glob('*.tar.gz'))
         with tarfile.open(path) as archive:
             self.assertEqual(archive.extractfile('bin/' + self.project).read(), self.elf())
+            self.assertEqual(archive.extractfile('share/' + self.project + '/third_party/rust/CRATE_LICENSES.txt').read(),
+                             (ROOT / 'third_party/rust/CRATE_LICENSES.txt').read_bytes())
             meta = json.load(archive.extractfile('component.json'))
             self.assertEqual(meta['commit'], 'a' * 40)
             self.assertEqual(meta['platform'], 'linux-amd64')
@@ -72,6 +79,8 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(archive.read('bin/' + self.project + '.exe'), self.pe())
             self.assertEqual(json.loads(archive.read('component.json'))['platform'], 'windows-amd64')
             prefix = 'share/' + self.project + '/'
+            self.assertEqual(archive.read(prefix + 'third_party/rust/CRATE_LICENSES.txt'),
+                             (ROOT / 'third_party/rust/CRATE_LICENSES.txt').read_bytes())
             readme = archive.read(prefix + 'README.md').decode('utf-8')
             for target in re.findall(r'\]\(([^)#]+)(?:#[^)]*)?\)', readme):
                 if '://' not in target:
@@ -88,6 +97,26 @@ class PackagingTests(unittest.TestCase):
 
     def test_rejects_version_mismatch(self):
         self.package('linux-amd64', self.elf(), expected=1, tag='v999.0.0')
+
+    def test_release_path_rejects_stale_binary_before_writing_assets(self):
+        binary = self.folder / 'binary'
+        binary.write_bytes(self.elf())
+        arguments = ['package-release.py', '--tag', 'v' + self.version,
+                     '--binary', str(binary), '--out', str(self.folder / 'dist')]
+        # Valid source tag followed by a stale executable's actual version output.
+        outputs = [str(ROOT), 'a' * 40, 'v' + self.version, self.project + ' 0.0.0']
+        with patch.object(sys, 'argv', arguments), \
+                patch.object(PACKAGER.subprocess, 'check_output', side_effect=outputs), \
+                self.assertRaisesRegex(SystemExit, 'Release binary reports'):
+            PACKAGER.main()
+        self.assertFalse((self.folder / 'dist').exists())
+
+    def test_accepts_matching_runtime_version_and_rejects_unrunnable_binary(self):
+        with patch.object(PACKAGER.subprocess, 'check_output', return_value=self.project + ' ' + self.version + '\n'):
+            PACKAGER.check_runtime_version(self.folder / 'binary', self.project, self.version)
+        with patch.object(PACKAGER.subprocess, 'check_output', side_effect=subprocess.CalledProcessError(1, 'binary')), \
+                self.assertRaises(subprocess.CalledProcessError):
+            PACKAGER.check_runtime_version(self.folder / 'binary', self.project, self.version)
 
     def test_never_overwrites_existing_archive(self):
         self.package('linux-amd64', self.elf())
