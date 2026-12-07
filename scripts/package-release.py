@@ -13,6 +13,12 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
 
+def check_runtime_version(binary, project, version):
+    actual = subprocess.check_output([str(binary.resolve()), '--version'], text=True, timeout=15).strip()
+    expected = f'{project} {version}'
+    if actual != expected:
+        raise SystemExit(f'Release binary reports {actual!r}; expected {expected!r}')
+
 def write_deployment_assets(output, binary):
     """Publish the same Linux executable and catalog for direct service installs."""
     for name, data in {
@@ -60,6 +66,9 @@ def main():
         pe = int.from_bytes(binary[60:64], 'little') if len(binary) >= 64 else 0
         if binary[:2] != b'MZ' or pe < 64 or binary[pe:pe+6] != b'PE\0\0\x64\x86':
             raise SystemExit('Release binary must be Windows x86-64 PE')
+    # Local synthetic packaging fixtures use --commit; release CI checks the executable.
+    if args.commit is None:
+        check_runtime_version(args.binary, spec['project'], version)
     files={'bin/'+spec['project']+('.exe' if args.platform == 'windows-amd64' else ''):(binary,0o755)}
     for destination,source in spec.get('files',{}).items():
         files[destination]=((ROOT/source).read_bytes(),0o644)

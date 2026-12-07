@@ -17,6 +17,8 @@ All repository test dictionaries are synthetic project fixtures unless identifie
 otherwise. No RockYou data is bundled. Catalog entries document their individual
 sources and license descriptions; a download URL is not a blanket redistribution grant.
 
-Cargo.lock pins the complete dependency graph. Cargo package metadata and each
-downloaded crate retain its own license files. Future binary packaging must include
-the applicable dependency notices in addition to this document and the project license.
+Cargo.lock pins the complete dependency graph. Binary archives include the generated
+[crate license bundle](third_party/rust/CRATE_LICENSES.txt), in addition to this
+document and the project license. Regenerate it with
+`cargo fetch --locked` and `python scripts/dependency-licenses.py` after dependency
+updates; CI checks that the bundle matches the lockfile.
