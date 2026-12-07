@@ -89,7 +89,7 @@ fn separate_libraries_cannot_mix_exports_and_retry_after_owner_death() {
     assert!(result.status.success(), "{result:?}");
     let bytes = fs::read(words).unwrap();
     let document: serde_json::Value = serde_json::from_slice(&fs::read(manifest).unwrap()).unwrap();
-    assert_eq!(document["sha256"], format!("{:x}", Sha256::digest(&bytes)));
+    assert_eq!(document["sha256"], hex::encode(Sha256::digest(&bytes)));
     assert_eq!(bytes, b"review-password\n");
 }
 

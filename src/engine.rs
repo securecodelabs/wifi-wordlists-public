@@ -291,8 +291,8 @@ pub fn hash_file(
         control.update(done);
     }
     ensure!(done == length, "File changed during verification");
-    let sha256 = format!("{:x}", sha.finalize());
-    let md5 = format!("{:x}", md5.finalize());
+    let sha256 = hex::encode(sha.finalize());
+    let md5 = hex::encode(md5.finalize());
     if let Some(expected) = &entry.sha256 {
         ensure!(sha256.eq_ignore_ascii_case(expected), "SHA-256 mismatch");
     }

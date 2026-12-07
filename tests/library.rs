@@ -374,14 +374,14 @@ fn paired_dictionary_download_retries_after_primary_was_already_imported() {
     entry.filename = "test.dic".into();
     entry.format = Format::Plain;
     entry.url = Some(format!("{base}/primary-must-not-be-downloaded"));
-    entry.sha256 = Some(format!("{:X}", Sha256::digest(dic)));
+    entry.sha256 = Some(hex::encode_upper(Sha256::digest(dic)));
     entry.md5 = None;
     entry.dictionary = Some(DictionarySource {
         revision: "0".repeat(40),
         aff_url: format!("{base}/aff"),
-        aff_sha256: format!("{:X}", Sha256::digest(aff)),
+        aff_sha256: hex::encode_upper(Sha256::digest(aff)),
         license_url: format!("{base}/license"),
-        license_sha256: format!("{:X}", Sha256::digest(license)),
+        license_sha256: hex::encode_upper(Sha256::digest(license)),
     });
     let control = Control::default();
     engine::run(&library, &entry, &Action::Import(source), &control).unwrap();

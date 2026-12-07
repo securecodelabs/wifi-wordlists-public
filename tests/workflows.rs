@@ -257,7 +257,7 @@ fn download_with_checksum_and_no_overwrite() {
     let (lib, _guard) = Library::open(tmp.path()).unwrap();
     let mut e = entry(Format::Plain);
     e.url = Some(url);
-    e.sha256 = Some(format!("{:x}", Sha256::digest(data)));
+    e.sha256 = Some(hex::encode(Sha256::digest(data)));
     run(&lib, &e, &Action::Download, &Control::default()).unwrap();
     let p = lib.paths(&e).unwrap();
     assert_eq!(fs::read(&p.archive).unwrap(), data);
@@ -863,7 +863,7 @@ fn checksum_failure_allows_a_fresh_download_on_retry() {
     let (lib, _guard) = Library::open(tmp.path()).unwrap();
     let mut e = entry(Format::Plain);
     e.url = Some(url);
-    e.sha256 = Some(format!("{:x}", Sha256::digest(good)));
+    e.sha256 = Some(hex::encode(Sha256::digest(good)));
     assert!(run(&lib, &e, &Action::Download, &Control::default()).is_err());
     let p = lib.paths(&e).unwrap();
     assert!(!p.archive.exists());
@@ -879,7 +879,7 @@ fn cached_complete_bad_body_is_invalidated_but_cancellation_keeps_resume() {
     let (lib, _guard) = Library::open(tmp.path()).unwrap();
     let mut e = entry(Format::Plain);
     e.url = Some("http://127.0.0.1:1/unused".into());
-    e.sha256 = Some(format!("{:x}", Sha256::digest(b"newwords")));
+    e.sha256 = Some(hex::encode(Sha256::digest(b"newwords")));
     lib.prepare(&e).unwrap();
     let p = lib.paths(&e).unwrap();
     fs::write(&p.partial, b"badwords").unwrap();
